@@ -31,8 +31,16 @@ function ensureInit(): Promise<void> {
     initPromise = (async () => {
       const photonMod = await import('@cf-wasm/photon');
       const resvgMod = await import('@cf-wasm/resvg');
-      if (!photonMod.initPhoton.ready) await initPhoton(photonWasmModule);
-      if (!resvgMod.initResvg.ready) await initResvg(resvgWasmModule);
+      if (!photonMod.initPhoton.initialized) {
+        await initPhoton(photonWasmModule);
+      } else {
+        await photonMod.initPhoton.ensure();
+      }
+      if (!resvgMod.initResvg.initialized) {
+        await initResvg(resvgWasmModule);
+      } else {
+        await resvgMod.initResvg.ensure();
+      }
     })().catch((err) => {
       initPromise = undefined;
       throw err;
@@ -76,24 +84,51 @@ export function decodeImage(bytes: Uint8Array): Raster {
   }
 }
 
+export interface SvgRenderOptions {
+  extraFonts?: Uint8Array[];
+  sansSerifFamily?: string;
+}
+
+/**
+ * Render any SVG directly to PNG bytes via resvg-wasm, applying the bundled
+ * Geist font plus any optional extra font buffers (e.g. CJK sticker subset).
+ */
+export async function svgToPng(
+  svg: string,
+  size: number,
+  options?: SvgRenderOptions,
+): Promise<Buffer> {
+  await ensureInit();
+  const encoded = new TextEncoder().encode(svg);
+  const buffers = options?.extraFonts?.length
+    ? [...geistFont(), ...options.extraFonts]
+    : geistFont();
+  const renderer = await Resvg.async(encoded, {
+    font: {
+      fontBuffers: buffers,
+      defaultFontFamily: 'Geist',
+      ...(options?.sansSerifFamily ? { sansSerifFamily: options.sansSerifFamily } : {}),
+    },
+    fitTo: { mode: 'width', value: size },
+  });
+  try {
+    return Buffer.from(renderer.render().asPng());
+  } finally {
+    renderer.free();
+  }
+}
+
 /**
  * Render any SVG to RGBA, applying a bundled font so <text> (brand stickers)
  * survives on Workers where there is no system font directory.
  */
-export async function svgToRgba(svg: string, size: number): Promise<Raster> {
-  await ensureInit();
-  const encoded = new TextEncoder().encode(svg);
-  const renderer = await Resvg.async(encoded, {
-    font: { fontBuffers: geistFont(), defaultFontFamily: 'Geist' },
-    fitTo: { mode: 'width', value: size },
-  });
-  let png: Uint8Array;
-  try {
-    png = renderer.render().asPng();
-  } finally {
-    renderer.free();
-  }
-  return decodeImage(png);
+export async function svgToRgba(
+  svg: string,
+  size: number,
+  options?: SvgRenderOptions,
+): Promise<Raster> {
+  const png = await svgToPng(svg, size, options);
+  return decodeImage(new Uint8Array(png));
 }
 
 /** Resize to an exact size with Lanczos3 (premultiply-aware to avoid dark fringes). */

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { track } from '@/lib/client';
+import { getVisitorId, track } from '@/lib/client';
 import { blobToDataUrl, isWechatBrowser, svgToDataUrl } from '@/lib/wechat';
+import { parseStoredOptions, type AvatarOptions } from '../create/client-utils';
 import type { PublicEvent } from '@/lib/types';
 
 export default function ResultPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -13,6 +14,7 @@ export default function ResultPage({ params }: { params: Promise<{ slug: string 
   const [preview, setPreview] = useState('');
   const [seed, setSeed] = useState('');
   const [styleName, setStyleName] = useState('');
+  const [options, setOptions] = useState<AvatarOptions>({});
   const [downloading, setDownloading] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -31,6 +33,7 @@ export default function ResultPage({ params }: { params: Promise<{ slug: string 
       setPreview(svg ? svgToDataUrl(svg) : (sessionStorage.getItem('avatarflow_preview') ?? ''));
       setSeed(sessionStorage.getItem('avatarflow_seed') ?? '');
       setStyleName(sessionStorage.getItem('avatarflow_style') ?? '');
+      setOptions(parseStoredOptions(sessionStorage.getItem('avatarflow_options')));
       try {
         const res = await fetch(`/api/public/events/${s}`);
         const data = await res.json();
@@ -55,11 +58,18 @@ export default function ResultPage({ params }: { params: Promise<{ slug: string 
       const res = await fetch(`/api/public/events/${slug}/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ styleName, seed, format: 'png', size: 1024 }),
+        body: JSON.stringify({
+          styleName,
+          seed,
+          options,
+          format: 'png',
+          size: 1024,
+          visitorId: readVisitorId(),
+        }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? '下载失败');
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as { error?: string }).error ?? '下载失败');
       }
       const blob = await res.blob();
       if (inWechat) {
@@ -158,4 +168,12 @@ export default function ResultPage({ params }: { params: Promise<{ slug: string 
       </div>
     </main>
   );
+}
+
+function readVisitorId(): string | undefined {
+  try {
+    return getVisitorId();
+  } catch {
+    return undefined;
+  }
 }

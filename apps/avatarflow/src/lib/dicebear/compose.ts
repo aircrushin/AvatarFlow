@@ -1,6 +1,7 @@
 import 'server-only';
 import type { EventTheme } from '@/lib/types';
-import { alphaOver, encodePng, svgToRgba } from '@/lib/media/image-codec';
+import { loadCjkFontForText } from '@/lib/media/cjk-font';
+import { svgToPng } from '@/lib/media/image-codec';
 import { renderAvatarSvg } from './engine';
 
 export interface ComposeInput {
@@ -11,6 +12,11 @@ export interface ComposeInput {
   options?: Record<string, string | number | boolean>;
 }
 
+/** Canonical coordinate space shared by SVG preview and PNG export. */
+const CANVAS_SIZE = 1024;
+const STICKER_FONT_FAMILY =
+  "'Geist', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
+
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -20,65 +26,82 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/**
- * Layer 1: brand background. Built from a fixed template with every
- * user-controlled value XML-escaped; user input is never concatenated into
- * a raw SVG structure.
- */
-function backgroundSvg(size: number, theme: EventTheme): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="${escapeXml(theme.backgroundColor)}"/></svg>`;
+function clampBorderRadiusPct(options?: Record<string, string | number | boolean>): number {
+  const raw = options?.borderRadius;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(50, raw));
+}
+
+/** Scales sticker text down cleanly so long 25-40 char Chinese slogans never clip. */
+function stickerFontSize(text: string): number {
+  let units = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    units += cp > 0x7f ? 1 : 0.58;
+  }
+  if (units <= 0) return 46;
+  return Math.min(46, Math.max(22, Math.floor(940 / units)));
+}
+
+function stickerGroup(theme: EventTheme): string {
+  const text = theme.stickerEnabled ? theme.stickerText.trim().slice(0, 40) : '';
+  if (!text) return '';
+  const barHeight = Math.round(CANVAS_SIZE * 0.11);
+  const barY = CANVAS_SIZE - barHeight;
+  const textY = barY + barHeight / 2;
+  const fontSize = stickerFontSize(text);
+  return `<g><rect x="0" y="${barY}" width="${CANVAS_SIZE}" height="${barHeight}" fill="${escapeXml(theme.primaryColor)}" opacity="0.95"/><text x="${CANVAS_SIZE / 2}" y="${textY}" font-family="${escapeXml(STICKER_FONT_FAMILY)}" font-size="${fontSize}" font-weight="600" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">${escapeXml(text)}</text></g>`;
+}
+
+function borderElement(theme: EventTheme, clipRx: number): string {
+  if (!theme.borderEnabled || theme.borderWidth <= 0) return '';
+  const bw = theme.borderWidth;
+  const maxRx = (CANVAS_SIZE - bw) / 2;
+  const rx = clipRx > 0
+    ? Math.max(0, Math.min(maxRx, clipRx - bw / 2))
+    : Math.round(CANVAS_SIZE * 0.04);
+  return `<rect x="${bw / 2}" y="${bw / 2}" width="${CANVAS_SIZE - bw}" height="${CANVAS_SIZE - bw}" rx="${rx}" fill="none" stroke="${escapeXml(theme.borderColor)}" stroke-width="${bw}"/>`;
 }
 
 /**
- * Layer 3: brand decoration that sits ON TOP of the avatar (border + sticker).
- * Kept separate from the background so the sticker is never hidden.
+ * Builds the complete branded avatar SVG (avatarBackground -> DiceBear avatar
+ * -> bottom sticker -> brand border) in a canonical 1024x1024 coordinate space.
+ * Both the live preview (SVG) and the final download (PNG) render from this
+ * exact same composition so preview and export are always WYSIWYG.
  */
-function decorationSvg(size: number, theme: EventTheme): string {
-  const { borderEnabled, borderColor, borderWidth, stickerEnabled, stickerText } = theme;
-  const border = borderEnabled
-    ? `<rect x="${borderWidth / 2}" y="${borderWidth / 2}" width="${size - borderWidth}" height="${size - borderWidth}" rx="${Math.round(size * 0.04)}" fill="none" stroke="${escapeXml(borderColor)}" stroke-width="${borderWidth}"/>`
-    : '';
-  const sticker = stickerEnabled && stickerText.trim()
-    ? `<g><rect x="0" y="${size - Math.round(size * 0.11)}" width="${size}" height="${Math.round(size * 0.11)}" fill="${escapeXml(theme.primaryColor)}" opacity="0.95"/><text x="${size / 2}" y="${size - Math.round(size * 0.042)}" font-family="DejaVu Sans,sans-serif" font-size="${Math.round(size * 0.045)}" font-weight="600" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">${escapeXml(stickerText.slice(0, 40))}</text></g>`
-    : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${border}${sticker}</svg>`;
-}
-
-/** Renders a full stacked composition to PNG bytes. */
-export async function composePng(input: ComposeInput): Promise<Buffer> {
+export function composeSvg(input: ComposeInput): string {
   const { theme, styleName, seed, size, options } = input;
-
-  // Layer 2: avatar, rendered on its own transparent background by the engine.
-  // Omitting backgroundColor yields DiceBear's transparent default, which is
-  // exactly what we need for compositing over the brand background layer.
   const avatarSvg = renderAvatarSvg({
     styleName,
     seed,
-    size,
+    size: CANVAS_SIZE,
     options,
-  });
+    backgroundColor: theme.avatarBackground,
+  }).replace(/^<\?xml[^>]*\?>\s*/i, '');
 
-  // Layer 1: background. Layer 3: brand decoration on top.
-  const bgSvg = backgroundSvg(size, theme);
-  const decorSvg = decorationSvg(size, theme);
+  const radiusPct = clampBorderRadiusPct(options);
+  const clipRx = (CANVAS_SIZE * radiusPct) / 100;
+  const sticker = stickerGroup(theme);
+  const border = borderElement(theme, clipRx);
 
-  // Layer 1/2/3 -> RGBA via resvg WASM (with bundled font so sticker <text> survives).
-  const bg = await svgToRgba(bgSvg, size);
-  const avatar = await svgToRgba(avatarSvg, size);
-  const decor = await svgToRgba(decorSvg, size);
+  const defs = clipRx > 0
+    ? `<defs><clipPath id="avatarflowCanvasClip"><rect width="${CANVAS_SIZE}" height="${CANVAS_SIZE}" rx="${clipRx}" ry="${clipRx}"/></clipPath></defs>`
+    : '';
+  const body = clipRx > 0
+    ? `<g clip-path="url(#avatarflowCanvasClip)">${avatarSvg}${sticker}</g>`
+    : `${avatarSvg}${sticker}`;
 
-  // Layer 4: export — Background → Avatar → Brand Decoration → PNG.
-  // Standard source-over compositing, matching sharp.composite semantics.
-  return encodePng(alphaOver(alphaOver(bg, avatar), decor));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${CANVAS_SIZE} ${CANVAS_SIZE}">${defs}${body}${border}</svg>`;
 }
 
-/** SVG-only export (avatar layer, no rasterization). */
-export function composeSvg(input: ComposeInput): string {
-  return renderAvatarSvg({
-    styleName: input.styleName,
-    seed: input.seed,
-    size: input.size,
-    options: input.options,
-    backgroundColor: input.theme.avatarBackground,
-  });
+/** Renders the full branded composition directly to PNG in a single WASM pass. */
+export async function composePng(input: ComposeInput): Promise<Buffer> {
+  const svg = composeSvg(input);
+  const stickerText = input.theme.stickerEnabled ? input.theme.stickerText.trim().slice(0, 40) : '';
+  const cjkFont = stickerText ? await loadCjkFontForText(stickerText) : null;
+  return svgToPng(
+    svg,
+    input.size,
+    cjkFont ? { extraFonts: [cjkFont.bytes], sansSerifFamily: cjkFont.family } : undefined,
+  );
 }

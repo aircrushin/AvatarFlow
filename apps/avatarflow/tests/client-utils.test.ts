@@ -1,5 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { readSvgResponse } from '../src/app/e/[slug]/create/client-utils';
+import {
+  cleanAvatarOptions,
+  parseStoredOptions,
+  readSvgResponse,
+} from '../src/app/e/[slug]/create/client-utils';
+
+describe('cleanAvatarOptions & parseStoredOptions', () => {
+  it('keeps valid primitives and drops empty strings or NaN', () => {
+    expect(
+      cleanAvatarOptions({
+        scale: 1.4,
+        rotate: -15,
+        borderRadius: 20,
+        flip: 'horizontal',
+        eyesVariant: 'happy',
+        mouthVariant: '',
+        badNum: Number.NaN,
+      }),
+    ).toEqual({
+      scale: 1.4,
+      rotate: -15,
+      borderRadius: 20,
+      flip: 'horizontal',
+      eyesVariant: 'happy',
+    });
+  });
+
+  it('round-trips serialized options from sessionStorage', () => {
+    const raw = JSON.stringify({ scale: 1.2, eyesVariant: 'happy', empty: '' });
+    expect(parseStoredOptions(raw)).toEqual({ scale: 1.2, eyesVariant: 'happy' });
+  });
+
+  it('returns an empty object for null, malformed JSON, or non-object payloads', () => {
+    expect(parseStoredOptions(null)).toEqual({});
+    expect(parseStoredOptions('not-json')).toEqual({});
+    expect(parseStoredOptions('[1,2,3]')).toEqual({});
+    expect(parseStoredOptions('42')).toEqual({});
+  });
+});
 
 describe('readSvgResponse', () => {
   it('reads raw SVG text from a successful generate response', async () => {

@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getVisitorId } from '@/lib/client';
-import { newSeedClient, readSvgResponse } from './client-utils';
+import {
+  cleanAvatarOptions,
+  newSeedClient,
+  readSvgResponse,
+  type AvatarOptions,
+} from './client-utils';
 import type { PublicEvent, StyleControl } from '@/lib/types';
-
-type OptionValue = string | number | boolean;
 
 export default function CreatePage({ params }: { params: Promise<{ slug: string }> }) {
   const router = useRouter();
@@ -17,7 +20,8 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
   const [seed, setSeed] = useState('');
   const [preview, setPreview] = useState('');
   const [loading, setLoading] = useState(false);
-  const [options, setOptions] = useState<Record<string, OptionValue>>({});
+  const [options, setOptions] = useState<AvatarOptions>({});
+  const [appliedOptions, setAppliedOptions] = useState<AvatarOptions>({});
   const [controls, setControls] = useState<StyleControl[]>([]);
 
   // Auto-preview must run at most once per event+style. Without this guard a
@@ -59,6 +63,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
       const useSeed = targetSeed ?? newSeedClient();
       setLoading(true);
       setError('');
+      const cleanedOptions = cleanAvatarOptions(options);
       try {
         const res = await fetch(`/api/public/events/${slug}/generate`, {
           method: 'POST',
@@ -66,7 +71,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
           body: JSON.stringify({
             styleName,
             seed: useSeed,
-            options: Object.fromEntries(Object.entries(options).filter(([, value]) => value !== '')),
+            options: cleanedOptions,
             format: 'svg',
             size: 512,
             visitorId: readVisitorId(),
@@ -77,6 +82,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
         // data URL. blob: URLs do not survive navigation (common in WeChat).
         try {
           sessionStorage.setItem('avatarflow_svg', svgText);
+          sessionStorage.setItem('avatarflow_options', JSON.stringify(cleanedOptions));
         } catch {
           // Storage may be full or disabled; the result page falls back.
         }
@@ -86,6 +92,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
         previewUrlRef.current = url;
         setPreview(url);
         setSeed(useSeed);
+        setAppliedOptions(cleanedOptions);
       } catch (e) {
         setError(e instanceof Error ? e.message : '生成失败，请重试');
       } finally {
@@ -125,9 +132,14 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
 
   const handleResult = () => {
     if (!preview) return;
-    sessionStorage.setItem('avatarflow_preview', preview);
-    sessionStorage.setItem('avatarflow_seed', seed);
-    sessionStorage.setItem('avatarflow_style', styleName);
+    try {
+      sessionStorage.setItem('avatarflow_preview', preview);
+      sessionStorage.setItem('avatarflow_seed', seed);
+      sessionStorage.setItem('avatarflow_style', styleName);
+      sessionStorage.setItem('avatarflow_options', JSON.stringify(appliedOptions));
+    } catch {
+      // Ignore storage quota errors.
+    }
     router.push(`/e/${slug}/result`);
   };
 
@@ -182,8 +194,10 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
               <button
                 key={s.styleName}
                 onClick={() => {
+                  if (styleName === s.styleName) return;
                   setStyleName(s.styleName);
                   setOptions({});
+                  setAppliedOptions({});
                   setPreview('');
                 }}
                 className="btn btn-ghost"
