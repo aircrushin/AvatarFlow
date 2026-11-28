@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { createTranslator } from '@/lib/i18n';
+import { getServerLocale } from '@/lib/i18n/server';
 
 export function apiError(message: string, status = 400): NextResponse {
   return NextResponse.json({ error: message }, { status });
@@ -8,14 +10,15 @@ export function apiOk<T>(data: T): NextResponse {
   return NextResponse.json(data, { status: 200 });
 }
 
-/** Normalizes thrown errors from repos/auth into API responses. */
-export function handleError(err: unknown): NextResponse {
+/** Normalizes thrown errors from repos/auth into localized API responses. */
+export async function handleError(err: unknown): Promise<NextResponse> {
+  const t = createTranslator(await getServerLocale());
   const e = err as Error & { status?: number };
-  if (e?.status === 401) return apiError('未授权', 401);
-  if (e?.message === 'SLUG_CONFLICT') return apiError('该活动路径已被占用', 409);
-  if (e?.message === 'STYLE_NOT_ALLOWED') return apiError('不允许的头像风格', 400);
+  if (e?.status === 401) return apiError(t('common.error.unauthorized'), 401);
+  if (e?.message === 'SLUG_CONFLICT') return apiError(t('common.error.slugConflict'), 409);
+  if (e?.message === 'STYLE_NOT_ALLOWED') return apiError(t('common.error.styleNotAllowed'), 400);
   console.error('[api]', err);
-  return apiError('服务器内部错误', 500);
+  return apiError(t('common.error.internal'), 500);
 }
 
 export function clientIp(req: Request): string {

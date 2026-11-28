@@ -105,3 +105,8 @@ export const DEFAULT_THEME: EventTheme = {
   instructions: '生成一个属于你的品牌头像，下载后分享给朋友。',
   contact: '',
 };
+
+/** True when a theme still uses the built-in placeholder instruction copy. */
+export function isDefaultInstructions(instructions: string): boolean {
+  return !instructions.trim() || instructions === DEFAULT_THEME.instructions;
+}

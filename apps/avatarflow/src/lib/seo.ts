@@ -6,6 +6,8 @@
  * across local development and production deployments.
  */
 
+import { createTranslator, OG_LOCALES, translate, type Locale } from '@/lib/i18n';
+
 /** Canonical public origin, without a trailing slash. */
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -14,24 +16,23 @@ export const SITE_URL = (
 ).replace(/\/+$/, '');
 
 export const SITE_NAME = 'AvatarFlow';
-export const SITE_TITLE = 'AvatarFlow — 企业品牌头像互动平台';
-export const SITE_DESCRIPTION =
-  '企业上传 Logo，配置品牌色与头像风格，几分钟内生成可扫码参与的移动端头像互动活动，让每一次扫码都成为一次品牌曝光。';
 
-/** Chinese keywords targeted at the B2B buyers of the product. */
-export const SITE_KEYWORDS = [
-  '品牌头像',
-  '头像互动',
-  '企业头像生成器',
-  '活动H5',
-  '扫码互动',
-  '品牌营销工具',
-  '年会互动',
-  '活动数据统计',
-  'AvatarFlow',
-];
+/** Chinese defaults, kept for callers that do not have a locale context. */
+export const SITE_TITLE = translate('zh', 'public.seo.title');
+export const SITE_DESCRIPTION = translate('zh', 'public.seo.description');
+export const SITE_KEYWORDS = translate('zh', 'public.seo.keywords').split('|');
+export const SITE_LOCALE = OG_LOCALES.zh;
 
-export const SITE_LOCALE = 'zh_CN';
+/** Locale-aware title, description, keywords and OG locale. */
+export function getSiteSeo(locale: Locale) {
+  const t = createTranslator(locale);
+  return {
+    title: t('public.seo.title'),
+    description: t('public.seo.description'),
+    keywords: t('public.seo.keywords').split('|'),
+    ogLocale: OG_LOCALES[locale],
+  };
+}
 
 /**
  * Build an absolute public URL from a root-relative path.

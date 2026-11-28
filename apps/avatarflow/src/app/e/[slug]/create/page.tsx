@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import LocaleSwitcher from '@/components/LocaleSwitcher';
+import { useI18n } from '@/components/I18nProvider';
+import type { MessageKey, Translator } from '@/lib/i18n';
 import { getVisitorId } from '@/lib/client';
 import {
   cleanAvatarOptions,
@@ -13,6 +16,7 @@ import type { PublicEvent, StyleControl } from '@/lib/types';
 
 export default function CreatePage({ params }: { params: Promise<{ slug: string }> }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [slug, setSlug] = useState('');
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [error, setError] = useState('');
@@ -39,23 +43,23 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
         const data = await res.json();
         if (!active) return;
         if (!res.ok) {
-          setError(data.error ?? '活动不可用');
+          setError(data.error ?? t('common.error.unavailable'));
           return;
         }
         if (data.status === 'expired') {
-          setError('活动已结束，无法继续生成头像。');
+          setError(t('public.create.expired'));
           return;
         }
         setEvent(data);
         if (data.styles[0]) setStyleName(data.styles[0].styleName);
       } catch {
-        if (active) setError('网络错误，请稍后重试');
+        if (active) setError(t('common.error.network'));
       }
     });
     return () => {
       active = false;
     };
-  }, [params]);
+  }, [params, t]);
 
   const generate = useCallback(
     async (targetSeed?: string) => {
@@ -77,7 +81,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
             visitorId: readVisitorId(),
           }),
         });
-        const svgText = await readSvgResponse(res);
+        const svgText = await readSvgResponse(res, t('api.error.generateFailed'));
         // Persist the raw SVG text so the result page can rebuild a stable
         // data URL. blob: URLs do not survive navigation (common in WeChat).
         try {
@@ -94,12 +98,12 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
         setSeed(useSeed);
         setAppliedOptions(cleanedOptions);
       } catch (e) {
-        setError(e instanceof Error ? e.message : '生成失败，请重试');
+        setError(e instanceof Error ? e.message : t('public.create.generate.failed'));
       } finally {
         setLoading(false);
       }
     },
-    [slug, styleName, options],
+    [slug, styleName, options, t],
   );
 
   // Auto-generate a preview once when the event and a style are ready.
@@ -147,7 +151,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
     return (
       <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
         <div className="card" style={{ padding: 32, maxWidth: 400, textAlign: 'center' }}>
-          <p style={{ fontSize: 18, fontWeight: 600 }}>无法进入定制</p>
+          <p style={{ fontSize: 18, fontWeight: 600 }}>{t('public.create.unavailable')}</p>
           <p className="muted" style={{ fontSize: 14 }}>{error}</p>
         </div>
       </main>
@@ -157,19 +161,20 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
   return (
     <main style={{ minHeight: '100vh', background: event?.theme.backgroundColor ?? 'var(--paper)', paddingBottom: 40 }}>
       <div style={{ maxWidth: 480, margin: '0 auto', padding: '20px 20px 0' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 24 }}>
           <button className="btn btn-ghost" style={{ minHeight: 36, padding: '0 12px' }} onClick={() => router.push(`/e/${slug}`)}>
-            ← 返回
+            ← {t('common.back')}
           </button>
-          <span className="eyebrow" style={{ color: event?.theme.primaryColor }}>头像定制</span>
+          <span className="eyebrow" style={{ color: event?.theme.primaryColor, marginRight: 'auto', marginLeft: 12 }}>{t('public.create.eyebrow')}</span>
+          <LocaleSwitcher />
         </div>
 
         <div className="card" style={{ padding: 16, marginBottom: 16, aspectRatio: '1 / 1', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="头像预览" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            <img src={preview} alt={t('public.create.previewAlt')} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           ) : (
-            <span className="muted">正在生成预览…</span>
+            <span className="muted">{t('public.create.preview.loading')}</span>
           )}
         </div>
 
@@ -182,13 +187,13 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
               onClick={() => generate(seed || undefined)}
               style={{ minHeight: 34, padding: '0 12px', fontSize: 13, flexShrink: 0 }}
             >
-              重试
+              {t('common.retry')}
             </button>
           </div>
         )}
 
         <div className="card" style={{ padding: 16, marginBottom: 16 }}>
-          <p className="eyebrow" style={{ marginBottom: 12 }}>选择风格</p>
+          <p className="eyebrow" style={{ marginBottom: 12 }}>{t('public.create.style.eyebrow')}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {event?.styles.map((s) => (
               <button
@@ -217,7 +222,7 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
 
         {controls.length > 0 && (
           <div className="card" style={{ padding: 16, marginBottom: 16 }}>
-            <p className="eyebrow" style={{ marginBottom: 12 }}>微调参数</p>
+            <p className="eyebrow" style={{ marginBottom: 12 }}>{t('public.create.tune.eyebrow')}</p>
             <div style={{ display: 'grid', gap: 12 }}>
               {controls.map((control) => {
                 const current = options[control.key] ?? control.defaultValue;
@@ -250,9 +255,9 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
                         setOptions((prev) => ({ ...prev, [control.key]: e.target.value }))
                       }
                     >
-                      {control.defaultValue === '' && <option value="">默认</option>}
+                      {control.defaultValue === '' && <option value="">{t('common.default')}</option>}
                       {control.values?.map((value) => (
-                        <option key={value} value={value}>{labelFor(control.key, value)}</option>
+                        <option key={value} value={value}>{labelFor(control.key, value, t)}</option>
                       ))}
                     </select>
                   </label>
@@ -260,17 +265,17 @@ export default function CreatePage({ params }: { params: Promise<{ slug: string 
               })}
             </div>
             <button className="btn btn-ghost" style={{ width: '100%', marginTop: 14 }} disabled={loading} onClick={() => generate(seed || undefined)}>
-              应用参数
+              {t('public.create.apply')}
             </button>
           </div>
         )}
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <button className="btn btn-ghost" disabled={loading} onClick={() => generate()}>
-            {loading ? '生成中…' : '换个头像'}
+            {loading ? t('public.create.generating') : t('public.create.regenerate')}
           </button>
           <button className="btn btn-accent" disabled={loading || !preview} onClick={handleResult} style={{ background: event?.theme.primaryColor, color: '#fff' }}>
-            下一步
+            {t('public.create.next')}
           </button>
         </div>
       </div>
@@ -286,14 +291,11 @@ function readVisitorId(): string | undefined {
   }
 }
 
-const FLIP_LABELS: Record<string, string> = {
-  none: '无',
-  horizontal: '水平',
-  vertical: '垂直',
-  both: '双向',
-};
+const FLIP_VALUES = ['none', 'horizontal', 'vertical', 'both'] as const;
 
-function labelFor(key: string, value: string): string {
-  if (key === 'flip') return FLIP_LABELS[value] ?? value;
+function labelFor(key: string, value: string, t: Translator): string {
+  if (key === 'flip' && (FLIP_VALUES as readonly string[]).includes(value)) {
+    return t(`public.create.flip.${value}` as MessageKey);
+  }
   return value.replace(/-/g, ' ');
 }

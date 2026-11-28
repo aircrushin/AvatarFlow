@@ -7,6 +7,8 @@ import { hashSeed, isStyleAllowed, newSeed } from '@/lib/dicebear/engine';
 import { canGenerate } from '@/lib/events';
 import { rateLimit } from '@/lib/rate-limit';
 import { generateSchema } from '@/lib/validation';
+import { createTranslator } from '@/lib/i18n';
+import { getServerLocale } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -15,31 +17,33 @@ export async function POST(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
+    const locale = await getServerLocale();
+    const t = createTranslator(locale);
     const { slug } = await params;
     const ip = clientIp(req);
     if (!rateLimit(`gen:${ip}:${slug}`, config.limits.generatePerMinute)) {
       return NextResponse.json(
-        { error: '请求过于频繁，请稍后再试', retryAfterSeconds: 60 },
+        { error: t('api.error.rateLimited'), retryAfterSeconds: 60 },
         { status: 429, headers: { 'Retry-After': '60' } },
       );
     }
 
     const body = await req.json();
     const parsed = generateSchema.safeParse(body);
-    if (!parsed.success) return apiError('参数不合法', 400);
+    if (!parsed.success) return apiError(t('api.invalidParams'), 400);
     const input = parsed.data;
 
     // Whitelist check BEFORE any rendering. Never render a style not allowed.
-    if (!isStyleAllowed(input.styleName)) return apiError('不允许的头像风格', 400);
+    if (!isStyleAllowed(input.styleName)) return apiError(t('common.error.styleNotAllowed'), 400);
 
     const event = await repos().events.getBySlug(slug);
-    if (!event) return apiError('活动不存在', 404);
+    if (!event) return apiError(t('api.event.notFound'), 404);
 
     // Style must be one the organizer enabled for this event.
     const styleEnabled = event.styles.some((s) => s.styleName === input.styleName);
-    if (!styleEnabled) return apiError('该风格未在此活动中启用', 400);
+    if (!styleEnabled) return apiError(t('api.style.notEnabled'), 400);
 
-    const available = await canGenerate(event);
+    const available = await canGenerate(event, locale);
     if (!available.ok) return apiError(available.reason, 403);
 
     // Client may pass a seed to reproduce an avatar; otherwise generate one.

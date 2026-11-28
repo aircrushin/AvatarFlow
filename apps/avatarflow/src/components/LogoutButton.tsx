@@ -1,10 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useI18n } from './I18nProvider';
 import { IconLogout } from './admin/icons';
 
 export function LogoutButton() {
   const router = useRouter();
+  const { t } = useI18n();
   return (
     <button
       type="button"
@@ -16,7 +18,7 @@ export function LogoutButton() {
       }}
     >
       <IconLogout />
-      退出登录
+      {t('common.logout')}
     </button>
   );
 }

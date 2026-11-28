@@ -4,9 +4,9 @@ const slug = z
   .string()
   .min(2)
   .max(64)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug 只能包含小写字母、数字和连字符');
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'invalid_slug');
 
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, '颜色必须是 #RRGGBB 格式');
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'invalid_hex_color');
 
 export const themeSchema = z.object({
   logoUrl: z.string().max(2048).nullable(),

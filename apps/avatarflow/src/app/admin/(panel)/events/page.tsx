@@ -2,8 +2,10 @@ import Link from 'next/link';
 import { repos } from '@/lib/db';
 import { effectiveStatus } from '@/lib/events';
 import { relativeTime } from '@/lib/format';
+import { createTranslator } from '@/lib/i18n';
+import { getServerLocale } from '@/lib/i18n/server';
 import type { EventStatus } from '@/lib/types';
-import { STATUS_LABEL, StatusBadge } from '@/components/admin/StatusBadge';
+import { StatusBadge, statusLabel } from '@/components/admin/StatusBadge';
 import { IconChart, IconEvents, IconExternal, IconPlus } from '@/components/admin/icons';
 
 export const runtime = 'nodejs';
@@ -12,6 +14,8 @@ export const dynamic = 'force-dynamic';
 const FILTERS: Array<EventStatus | 'all'> = ['all', 'active', 'draft', 'paused', 'expired'];
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const locale = await getServerLocale();
+  const t = createTranslator(locale);
   const { status: raw } = await searchParams;
   const filter = (FILTERS as string[]).includes(raw ?? '') ? (raw as EventStatus | 'all') : 'all';
 
@@ -32,16 +36,16 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     <main className="adm-page">
       <header className="adm-head adm-rise">
         <div>
-          <h1 className="adm-title">活动管理</h1>
-          <p className="adm-sub">管理所有品牌头像活动的配置、状态与数据。</p>
+          <h1 className="adm-title">{t('admin.events.title')}</h1>
+          <p className="adm-sub">{t('admin.events.subtitle')}</p>
         </div>
         <div className="adm-head-actions">
-          <Link href="/admin/events/new" className="adm-btn adm-btn-lime"><IconPlus />新建活动</Link>
+          <Link href="/admin/events/new" className="adm-btn adm-btn-lime"><IconPlus />{t('admin.action.newEvent')}</Link>
         </div>
       </header>
 
       <div className="adm-rise adm-rise-1" style={{ marginBottom: 14 }}>
-        <nav className="adm-seg" aria-label="按状态筛选">
+        <nav className="adm-seg" aria-label={t('admin.table.filterAria')}>
           {FILTERS.map((f) => (
             <Link
               key={f}
@@ -49,7 +53,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               aria-current={filter === f ? 'page' : undefined}
               scroll={false}
             >
-              {f === 'all' ? '全部' : STATUS_LABEL[f]}
+              {f === 'all' ? t('admin.table.all') : statusLabel(f, locale)}
               <span className="adm-count">{countOf(f)}</span>
             </Link>
           ))}
@@ -60,19 +64,19 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         {visible.length === 0 ? (
           <div className="adm-empty">
             <div className="adm-empty-art"><IconEvents /></div>
-            <h3>{rows.length === 0 ? '还没有活动' : `没有「${STATUS_LABEL[filter as EventStatus]}」的活动`}</h3>
-            <p>{rows.length === 0 ? '新建一个活动，配置品牌元素后即可生成扫码链接。' : '切换筛选条件查看其他活动。'}</p>
-            {rows.length === 0 && <Link href="/admin/events/new" className="adm-btn"><IconPlus />新建活动</Link>}
+            <h3>{rows.length === 0 ? t('admin.events.emptyTitle') : t('admin.events.emptyFiltered', { status: statusLabel(filter as EventStatus, locale) })}</h3>
+            <p>{rows.length === 0 ? t('admin.events.emptyDesc') : t('admin.events.emptyFilteredDesc')}</p>
+            {rows.length === 0 && <Link href="/admin/events/new" className="adm-btn"><IconPlus />{t('admin.action.newEvent')}</Link>}
           </div>
         ) : (
           <table className="adm-table">
             <thead>
               <tr>
-                <th>活动</th>
-                <th style={{ width: 120 }}>状态</th>
-                <th style={{ width: 100, textAlign: 'right' }}>生成</th>
-                <th style={{ width: 130 }}>上限</th>
-                <th style={{ width: 130 }}>更新于</th>
+                <th>{t('admin.table.event')}</th>
+                <th style={{ width: 120 }}>{t('admin.table.status')}</th>
+                <th style={{ width: 100, textAlign: 'right' }}>{t('admin.table.generations')}</th>
+                <th style={{ width: 130 }}>{t('admin.table.limit')}</th>
+                <th style={{ width: 130 }}>{t('admin.table.updated')}</th>
                 <th style={{ width: 96 }} />
               </tr>
             </thead>
@@ -86,16 +90,16 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                       {e.subtitle && <span> · {e.subtitle}</span>}
                     </div>
                   </td>
-                  <td><StatusBadge status={status} /></td>
+                  <td><StatusBadge status={status} locale={locale} /></td>
                   <td className="adm-mono" style={{ textAlign: 'right', fontSize: 13 }}>{generations.toLocaleString()}</td>
                   <td className="adm-faint" style={{ fontSize: 12.5 }}>
-                    {e.generationLimit ? <UsageMeter used={generations} limit={e.generationLimit} /> : '不限'}
+                    {e.generationLimit ? <UsageMeter used={generations} limit={e.generationLimit} /> : t('common.unlimited')}
                   </td>
-                  <td className="adm-faint" style={{ fontSize: 12.5 }}>{relativeTime(e.updatedAt)}</td>
+                  <td className="adm-faint" style={{ fontSize: 12.5 }}>{relativeTime(e.updatedAt, undefined, locale)}</td>
                   <td>
                     <div className="adm-row-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                      <Link href={`/admin/events/${e.id}/analytics`} className="adm-btn adm-btn-quiet adm-btn-sm" title="数据统计" aria-label="数据统计"><IconChart /></Link>
-                      <a href={`/e/${e.slug}`} target="_blank" rel="noreferrer" className="adm-btn adm-btn-quiet adm-btn-sm" title="打开活动页" aria-label="打开活动页"><IconExternal /></a>
+                      <Link href={`/admin/events/${e.id}/analytics`} className="adm-btn adm-btn-quiet adm-btn-sm" title={t('admin.tab.analytics')} aria-label={t('admin.tab.analytics')}><IconChart /></Link>
+                      <a href={`/e/${e.slug}`} target="_blank" rel="noreferrer" className="adm-btn adm-btn-quiet adm-btn-sm" title={t('admin.action.viewEvent')} aria-label={t('admin.action.viewEvent')}><IconExternal /></a>
                     </div>
                   </td>
                 </tr>

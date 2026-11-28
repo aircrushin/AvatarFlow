@@ -3,6 +3,7 @@ import { apiError, handleError } from '@/lib/api';
 import { repos } from '@/lib/db';
 import { effectiveStatus } from '@/lib/events';
 import type { PublicEvent } from '@/lib/types';
+import { getServerTranslator } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -11,13 +12,14 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
+    const t = await getServerTranslator();
     const { slug } = await params;
     const event = await repos().events.getBySlug(slug);
-    if (!event) return apiError('活动不存在', 404);
+    if (!event) return apiError(t('api.event.notFound'), 404);
 
     const status = effectiveStatus(event);
     if (status === 'draft' || status === 'paused') {
-      return apiError('活动暂未开放', 403);
+      return apiError(t('api.event.notOpen'), 403);
     }
 
     const payload: PublicEvent = {

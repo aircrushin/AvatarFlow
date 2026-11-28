@@ -1,7 +1,7 @@
 'use client';
 
+import { useI18n } from '@/components/I18nProvider';
 import type { EventStatus, EventTheme } from '@/lib/types';
-import { STATUS_LABEL } from './StatusBadge';
 
 export interface StyleOption {
   name: string;
@@ -12,12 +12,13 @@ export const stylePreviewSrc = (name: string) => `/api/public/styles/${encodeURI
 
 export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const valid = /^#[0-9a-fA-F]{6}$/.test(value);
+  const { t } = useI18n();
   return (
     <div className="adm-field">
       <label>{label}</label>
       <div className="adm-color">
         <span className="adm-color-swatch" style={{ background: valid ? value : '#fff' }}>
-          <input type="color" aria-label={`${label}取色器`} value={valid ? value : '#000000'} onChange={(e) => onChange(e.target.value.toUpperCase())} />
+          <input type="color" aria-label={t('admin.form.colorPicker', { label })} value={valid ? value : '#000000'} onChange={(e) => onChange(e.target.value.toUpperCase())} />
         </span>
         <input
           className="adm-color-hex"
@@ -35,13 +36,6 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
   );
 }
 
-const STATUS_HINT: Record<EventStatus, string> = {
-  draft: '仅后台可见',
-  active: '对外开放生成',
-  paused: '暂停新的生成',
-  expired: '仅可浏览',
-};
-
 export function StatusPicker({
   value,
   options,
@@ -51,12 +45,13 @@ export function StatusPicker({
   options: EventStatus[];
   onChange: (v: EventStatus) => void;
 }) {
+  const { t } = useI18n();
   return (
-    <div className={`adm-status-pick${options.length === 3 ? ' three' : ''}`} role="group" aria-label="活动状态">
+    <div className={`adm-status-pick${options.length === 3 ? ' three' : ''}`} role="group" aria-label={t('admin.form.eventStatus')}>
       {options.map((s) => (
         <button key={s} type="button" className="adm-status-opt" data-status={s} aria-pressed={value === s} onClick={() => onChange(s)}>
-          <strong><i />{STATUS_LABEL[s]}</strong>
-          <span>{STATUS_HINT[s]}</span>
+          <strong><i />{t(`common.status.${s}`)}</strong>
+          <span>{t(`admin.form.statusHint.${s}`)}</span>
         </button>
       ))}
     </div>
@@ -131,10 +126,11 @@ export function PhonePreview({
   styleName: string | undefined;
 }) {
   const body = description || theme.instructions;
+  const { t } = useI18n();
   return (
     <div>
       <div className="adm-preview-label">
-        <span>用户端实时预览</span>
+        <span>{t('admin.form.previewLabel')}</span>
         <span className="adm-mono">390 × 844</span>
       </div>
       <div className="adm-phone">
@@ -169,7 +165,7 @@ export function PhonePreview({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={stylePreviewSrc(styleName)} alt="" style={{ width: '78%', height: '78%' }} />
             ) : (
-              <span style={{ fontSize: 10, color: '#8b9099' }}>未选择风格</span>
+              <span style={{ fontSize: 10, color: '#8b9099' }}>{t('admin.form.previewNoStyle')}</span>
             )}
             {theme.stickerEnabled && theme.stickerText.trim() && (
               <span style={{ position: 'absolute', insetInline: 0, bottom: 0, padding: '3px 4px', background: theme.primaryColor, color: '#fff', fontSize: 8, fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -179,9 +175,9 @@ export function PhonePreview({
           </div>
 
           <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            <div style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.14em', color: theme.primaryColor }}>品牌头像互动</div>
+            <div style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.14em', color: theme.primaryColor }}>{t('admin.form.previewBrand')}</div>
             <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.25, margin: '6px 0 4px', wordBreak: 'break-word' }}>
-              {name || '活动名称'}
+              {name || t('admin.form.name')}
             </div>
             {subtitle && <div style={{ fontSize: 10.5, color: theme.primaryColor, opacity: 0.8, marginBottom: 6 }}>{subtitle}</div>}
             <div style={{ fontSize: 9.5, lineHeight: 1.7, color: '#4b5058', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
@@ -190,7 +186,7 @@ export function PhonePreview({
           </div>
 
           <div style={{ marginTop: 12, height: 34, borderRadius: 8, background: theme.primaryColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 500 }}>
-            开始生成头像
+            {t('admin.form.previewStart')}
           </div>
           {theme.contact && (
             <div style={{ marginTop: 8, fontSize: 8.5, color: '#8b9099', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{theme.contact}</div>

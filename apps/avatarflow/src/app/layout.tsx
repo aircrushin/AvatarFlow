@@ -1,47 +1,46 @@
 import type { Metadata, Viewport } from 'next';
-import {
-  SITE_DESCRIPTION,
-  SITE_KEYWORDS,
-  SITE_LOCALE,
-  SITE_NAME,
-  SITE_TITLE,
-  SITE_URL,
-  absoluteUrl,
-} from '@/lib/seo';
+import { I18nProvider } from '@/components/I18nProvider';
+import { createTranslator, LOCALE_TAGS } from '@/lib/i18n';
+import { getServerLocale } from '@/lib/i18n/server';
+import { getSiteSeo, SITE_NAME, absoluteUrl } from '@/lib/seo';
 import './globals.css';
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: SITE_TITLE,
-    template: '%s · AvatarFlow',
-  },
-  description: SITE_DESCRIPTION,
-  keywords: SITE_KEYWORDS,
-  applicationName: SITE_NAME,
-  authors: [{ name: SITE_NAME }],
-  category: 'business',
-  alternates: {
-    canonical: '/',
-  },
-  openGraph: {
-    type: 'website',
-    siteName: SITE_NAME,
-    locale: SITE_LOCALE,
-    url: absoluteUrl('/'),
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  const seo = getSiteSeo(locale);
+  return {
+    metadataBase: new URL(absoluteUrl('/')),
+    title: {
+      default: seo.title,
+      template: '%s · AvatarFlow',
+    },
+    description: seo.description,
+    keywords: seo.keywords,
+    applicationName: SITE_NAME,
+    authors: [{ name: SITE_NAME }],
+    category: 'business',
+    alternates: {
+      canonical: '/',
+    },
+    openGraph: {
+      type: 'website',
+      siteName: SITE_NAME,
+      locale: seo.ogLocale,
+      url: absoluteUrl('/'),
+      title: seo.title,
+      description: seo.description,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: seo.title,
+      description: seo.description,
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -51,36 +50,44 @@ export const viewport: Viewport = {
 };
 
 /** Organization + WebSite structured data, shared by every public page. */
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${absoluteUrl('/')}#organization`,
-      name: SITE_NAME,
-      url: absoluteUrl('/'),
-      description: SITE_DESCRIPTION,
-    },
-    {
-      '@type': 'WebSite',
-      '@id': `${absoluteUrl('/')}#website`,
-      url: absoluteUrl('/'),
-      name: SITE_NAME,
-      inLanguage: 'zh-CN',
-      publisher: { '@id': `${absoluteUrl('/')}#organization` },
-    },
-  ],
-};
+function structuredDataFor(locale: Awaited<ReturnType<typeof getServerLocale>>) {
+  const t = createTranslator(locale);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${absoluteUrl('/')}#organization`,
+        name: SITE_NAME,
+        url: absoluteUrl('/'),
+        description: t('public.seo.description'),
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${absoluteUrl('/')}#website`,
+        url: absoluteUrl('/'),
+        name: SITE_NAME,
+        inLanguage: LOCALE_TAGS[locale],
+        publisher: { '@id': `${absoluteUrl('/')}#organization` },
+      },
+    ],
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getServerLocale();
+  const structuredData = structuredDataFor(locale);
+
   return (
-    <html lang="zh-CN">
+    <html lang={LOCALE_TAGS[locale]}>
       <body>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-        />
-        {children}
+        <I18nProvider locale={locale}>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+          />
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );

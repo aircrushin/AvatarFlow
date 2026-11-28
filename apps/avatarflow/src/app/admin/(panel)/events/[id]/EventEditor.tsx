@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/components/I18nProvider';
+import { LOCALE_TAGS } from '@/lib/i18n';
 import type { EventFull, EventStatus, EventTheme } from '@/lib/types';
 import {
   ColorField,
@@ -17,6 +19,7 @@ type SaveState = 'clean' | 'dirty' | 'saving' | 'error';
 
 export function EventEditor({ event, styles }: { event: EventFull; styles: StyleOption[] }) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const initial = useMemo(
     () => ({
       form: {
@@ -47,7 +50,7 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
 
   const save = useCallback(async () => {
     if (selected.length === 0) {
-      setError('请至少选择一个头像风格');
+      setError(t('admin.form.noStyles'));
       return;
     }
     setSaving(true);
@@ -67,16 +70,16 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? '保存失败');
+      if (!res.ok) throw new Error(data.error ?? t('admin.editor.saveFailed'));
       setBaseline(JSON.stringify({ form, theme, selected }));
       setSavedAt(new Date());
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存失败');
+      setError(err instanceof Error ? err.message : t('admin.editor.saveFailed'));
     } finally {
       setSaving(false);
     }
-  }, [event.id, event.styles, form, theme, selected, router]);
+  }, [event.id, event.styles, form, theme, selected, router, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,11 +123,11 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
     try {
       const res = await fetch(`/api/admin/events/${event.id}/extract-colors`, { method: 'POST' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? '提取失败');
+      if (!res.ok) throw new Error(data.error ?? t('admin.editor.extractFailed'));
       setTheme((prev) => ({ ...prev, primaryColor: data.primaryColor, secondaryColor: data.secondaryColor }));
       setExtracted({ primaryColor: data.primaryColor, secondaryColor: data.secondaryColor });
     } catch (err) {
-      setError(err instanceof Error ? err.message : '提取失败');
+      setError(err instanceof Error ? err.message : t('admin.editor.extractFailed'));
     } finally {
       setExtracting(false);
     }
@@ -136,34 +139,34 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
         <section className="adm-card adm-section">
           <div className="adm-card-head">
             <div>
-              <h2 className="adm-card-title">基础信息</h2>
-              <p className="adm-card-desc">展示在活动首页的标题与说明</p>
+              <h2 className="adm-card-title">{t('admin.form.basics')}</h2>
+              <p className="adm-card-desc">{t('admin.form.basicsDesc')}</p>
             </div>
           </div>
           <div className="adm-card-body adm-form-grid">
             <div className="adm-field">
-              <label htmlFor="ev-name">活动名称</label>
+              <label htmlFor="ev-name">{t('admin.form.name')}</label>
               <input id="ev-name" value={form.name} maxLength={120} onChange={(e) => setFormField('name', e.target.value)} />
             </div>
             <div className="adm-field">
-              <label htmlFor="ev-sub">副标题</label>
-              <input id="ev-sub" value={form.subtitle} maxLength={200} placeholder="一句话说明活动亮点" onChange={(e) => setFormField('subtitle', e.target.value)} />
+              <label htmlFor="ev-sub">{t('admin.form.subtitle')}</label>
+              <input id="ev-sub" value={form.subtitle} maxLength={200} placeholder={t('admin.form.subtitlePlaceholder')} onChange={(e) => setFormField('subtitle', e.target.value)} />
             </div>
             <div className="adm-field">
               <div className="adm-label-row">
-                <label htmlFor="ev-desc">活动说明</label>
-                <span className="adm-hint">留空时使用「用户端短文案」</span>
+                <label htmlFor="ev-desc">{t('admin.form.description')}</label>
+                <span className="adm-hint">{t('admin.form.descriptionHint')}</span>
               </div>
               <textarea id="ev-desc" value={form.description} onChange={(e) => setFormField('description', e.target.value)} />
             </div>
             <div className="adm-field">
-              <span className="adm-label">活动状态</span>
+              <span className="adm-label">{t('admin.form.eventStatus')}</span>
               <StatusPicker value={form.status} options={['draft', 'active', 'paused', 'expired']} onChange={(v: EventStatus) => setFormField('status', v)} />
             </div>
             <div className="adm-field" style={{ maxWidth: 280 }}>
-              <label htmlFor="ev-limit">生成次数上限</label>
+              <label htmlFor="ev-limit">{t('admin.form.generationLimit')}</label>
               <input id="ev-limit" type="number" min={0} value={form.generationLimit} onChange={(e) => setFormField('generationLimit', Math.max(0, Number(e.target.value) || 0))} />
-              <span className="adm-hint">填 0 表示不限制</span>
+              <span className="adm-hint">{t('admin.form.generationLimitHint')}</span>
             </div>
           </div>
         </section>
@@ -171,8 +174,8 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
         <section className="adm-card adm-section">
           <div className="adm-card-head">
             <div>
-              <h2 className="adm-card-title">头像风格</h2>
-              <p className="adm-card-desc">点选的顺序即用户端展示顺序，仅包含已审核的 CC0 商用风格</p>
+              <h2 className="adm-card-title">{t('admin.form.styles')}</h2>
+              <p className="adm-card-desc">{t('admin.form.stylesDesc')}</p>
             </div>
             <span className="adm-mono adm-faint">{selected.length} / {styles.length}</span>
           </div>
@@ -184,40 +187,40 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
         <section className="adm-card adm-section">
           <div className="adm-card-head">
             <div>
-              <h2 className="adm-card-title">品牌主题</h2>
-              <p className="adm-card-desc">配色会同时作用于活动页面与生成的头像</p>
+              <h2 className="adm-card-title">{t('admin.form.theme')}</h2>
+              <p className="adm-card-desc">{t('admin.form.themeDescEdit')}</p>
             </div>
-            <button type="button" className="adm-btn adm-btn-ghost adm-btn-sm" onClick={() => void extractColors()} disabled={extracting || !theme.logoUrl} title={theme.logoUrl ? undefined : '请先在「素材与二维码」中上传 Logo'}>
+            <button type="button" className="adm-btn adm-btn-ghost adm-btn-sm" onClick={() => void extractColors()} disabled={extracting || !theme.logoUrl} title={theme.logoUrl ? undefined : t('admin.editor.extractTitle')}>
               <IconSparkle />
-              {extracting ? '提取中…' : '从 Logo 提取配色'}
+              {extracting ? t('admin.editor.extracting') : t('admin.editor.extractColors')}
             </button>
           </div>
           <div className="adm-card-body adm-form-grid">
             <div className="adm-form-row">
-              <ColorField label="主色" value={theme.primaryColor} onChange={(v) => setThemeField('primaryColor', v)} />
-              <ColorField label="辅助色" value={theme.secondaryColor} onChange={(v) => setThemeField('secondaryColor', v)} />
-              <ColorField label="页面背景" value={theme.backgroundColor} onChange={(v) => setThemeField('backgroundColor', v)} />
-              <ColorField label="头像底色" value={theme.avatarBackground} onChange={(v) => setThemeField('avatarBackground', v)} />
+              <ColorField label={t('admin.form.primaryColor')} value={theme.primaryColor} onChange={(v) => setThemeField('primaryColor', v)} />
+              <ColorField label={t('admin.form.secondaryColor')} value={theme.secondaryColor} onChange={(v) => setThemeField('secondaryColor', v)} />
+              <ColorField label={t('admin.form.backgroundColor')} value={theme.backgroundColor} onChange={(v) => setThemeField('backgroundColor', v)} />
+              <ColorField label={t('admin.form.avatarBackground')} value={theme.avatarBackground} onChange={(v) => setThemeField('avatarBackground', v)} />
             </div>
             {extracted && (
               <p className="adm-hint" style={{ margin: '-4px 0 0' }}>
-                已填入主色 {extracted.primaryColor} 与辅助色 {extracted.secondaryColor}，确认后保存即可生效。
+                {t('admin.editor.extractedHint', { primary: extracted.primaryColor, secondary: extracted.secondaryColor })}
               </p>
             )}
 
             <div className="adm-toggle-row">
               <div>
-                <div className="adm-label">品牌边框</div>
-                <div className="adm-hint">在头像四周叠加一圈品牌色描边</div>
+                <div className="adm-label">{t('admin.editor.border')}</div>
+                <div className="adm-hint">{t('admin.editor.borderHint')}</div>
               </div>
-              <Switch label="品牌边框" checked={theme.borderEnabled} onChange={(v) => setThemeField('borderEnabled', v)} />
+              <Switch label={t('admin.editor.border')} checked={theme.borderEnabled} onChange={(v) => setThemeField('borderEnabled', v)} />
             </div>
             {theme.borderEnabled && (
               <div className="adm-form-row">
-                <ColorField label="边框颜色" value={theme.borderColor} onChange={(v) => setThemeField('borderColor', v)} />
+                <ColorField label={t('admin.editor.borderColor')} value={theme.borderColor} onChange={(v) => setThemeField('borderColor', v)} />
                 <div className="adm-field">
                   <div className="adm-label-row">
-                    <label htmlFor="ev-bw">边框粗细</label>
+                    <label htmlFor="ev-bw">{t('admin.editor.borderWidth')}</label>
                     <span className="adm-mono adm-faint">{theme.borderWidth}px</span>
                   </div>
                   <input id="ev-bw" type="range" min={0} max={40} value={theme.borderWidth} onChange={(e) => setThemeField('borderWidth', Number(e.target.value))} style={{ height: 38, padding: 0, border: 0, boxShadow: 'none', accentColor: '#14161a' }} />
@@ -227,28 +230,28 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
 
             <div className="adm-toggle-row">
               <div>
-                <div className="adm-label">底部贴纸</div>
-                <div className="adm-hint">在头像底部显示一条主色文字横幅</div>
+                <div className="adm-label">{t('admin.editor.sticker')}</div>
+                <div className="adm-hint">{t('admin.editor.stickerHint')}</div>
               </div>
-              <Switch label="底部贴纸" checked={theme.stickerEnabled} onChange={(v) => setThemeField('stickerEnabled', v)} />
+              <Switch label={t('admin.editor.sticker')} checked={theme.stickerEnabled} onChange={(v) => setThemeField('stickerEnabled', v)} />
             </div>
             {theme.stickerEnabled && (
               <div className="adm-field">
                 <div className="adm-label-row">
-                  <label htmlFor="ev-sticker">贴纸文字</label>
+                  <label htmlFor="ev-sticker">{t('admin.editor.stickerText')}</label>
                   <span className="adm-mono adm-faint">{theme.stickerText.length}/40</span>
                 </div>
-                <input id="ev-sticker" value={theme.stickerText} maxLength={40} placeholder="例如：2026 品牌日 · 我在现场" onChange={(e) => setThemeField('stickerText', e.target.value)} />
+                <input id="ev-sticker" value={theme.stickerText} maxLength={40} placeholder={t('admin.editor.stickerPlaceholder')} onChange={(e) => setThemeField('stickerText', e.target.value)} />
               </div>
             )}
 
             <div className="adm-field">
-              <label htmlFor="ev-ins">用户端短文案</label>
+              <label htmlFor="ev-ins">{t('admin.form.instructions')}</label>
               <textarea id="ev-ins" value={theme.instructions} maxLength={1000} onChange={(e) => setThemeField('instructions', e.target.value)} />
             </div>
             <div className="adm-field">
-              <label htmlFor="ev-contact">联系方式</label>
-              <input id="ev-contact" value={theme.contact} maxLength={500} placeholder="展示在活动页底部，可选" onChange={(e) => setThemeField('contact', e.target.value)} />
+              <label htmlFor="ev-contact">{t('admin.form.contact')}</label>
+              <input id="ev-contact" value={theme.contact} maxLength={500} placeholder={t('admin.form.contactPlaceholder')} onChange={(e) => setThemeField('contact', e.target.value)} />
             </div>
           </div>
         </section>
@@ -256,19 +259,19 @@ export function EventEditor({ event, styles }: { event: EventFull; styles: Style
         <div className="adm-savebar" data-state={state === 'saving' ? 'dirty' : state} role="status">
           <div className="adm-savebar-status">
             <i />
-            {state === 'clean' && (savedAt ? `已保存 · ${savedAt.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}` : '所有更改已保存')}
-            {state === 'dirty' && '有未保存的更改'}
-            {state === 'saving' && '正在保存…'}
+            {state === 'clean' && (savedAt ? t('admin.editor.savedAt', { time: savedAt.toLocaleTimeString(LOCALE_TAGS[locale], { hour: '2-digit', minute: '2-digit' }) }) : t('admin.editor.savedAll'))}
+            {state === 'dirty' && t('common.unsaved')}
+            {state === 'saving' && t('common.saving')}
             {state === 'error' && error}
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             {dirty && (
               <button type="button" className="adm-btn adm-btn-sm" style={{ background: 'transparent', borderColor: '#3a3d43', color: '#c4c8bf' }} onClick={reset} disabled={saving}>
-                撤销
+                {t('admin.action.undo')}
               </button>
             )}
             <button type="button" className="adm-btn adm-btn-lime adm-btn-sm" onClick={save} disabled={!dirty || saving} title="Ctrl / ⌘ + S">
-              {saving ? '保存中…' : '保存更改'}
+              {saving ? t('common.saving') : t('admin.action.saveChanges')}
             </button>
           </div>
         </div>

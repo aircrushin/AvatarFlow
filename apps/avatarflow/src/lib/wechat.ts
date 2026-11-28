@@ -22,11 +22,11 @@ export function svgToDataUrl(svg: string): string {
  * Turn a Blob into a data URL via FileReader. Used to show a real PNG <img>
  * that WeChat users can long-press and save (a.download is ignored there).
  */
-export function blobToDataUrl(blob: Blob): Promise<string> {
+export function blobToDataUrl(blob: Blob, errorMessage: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('图片处理失败'));
+    reader.onerror = () => reject(new Error(errorMessage));
     reader.readAsDataURL(blob);
   });
 }

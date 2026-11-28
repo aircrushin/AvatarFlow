@@ -6,6 +6,7 @@ import { config } from '@/lib/config';
 import { repos } from '@/lib/db';
 import { storage } from '@/lib/storage';
 import { randomUUID } from 'node:crypto';
+import { getServerTranslator } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -50,22 +51,23 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const t = await getServerTranslator();
     await requireAdmin();
     const { id } = await params;
     const event = await repos().events.getById(id);
-    if (!event) return apiError('活动不存在', 404);
+    if (!event) return apiError(t('api.event.notFound'), 404);
 
     const form = await req.formData();
     const file = form.get('file');
-    if (!(file instanceof File)) return apiError('未提供文件', 400);
-    if (file.size > config.limits.logoMaxBytes) return apiError('文件过大', 413);
+    if (!(file instanceof File)) return apiError(t('api.upload.fileRequired'), 400);
+    if (file.size > config.limits.logoMaxBytes) return apiError(t('api.upload.fileTooLarge'), 413);
 
     const mime = file.type;
     const ext = MIME_EXT[mime];
-    if (!ext) return apiError('仅支持 PNG / JPEG / WebP / SVG', 415);
+    if (!ext) return apiError(t('api.upload.unsupportedType'), 415);
 
     let bytes: Buffer<ArrayBufferLike> = Buffer.from(await file.arrayBuffer());
-    if (!validateImage(bytes, mime)) return apiError('文件内容与声明的类型不符', 415);
+    if (!validateImage(bytes, mime)) return apiError(t('api.upload.contentMismatch'), 415);
     if (mime === 'image/svg+xml') bytes = sanitizeSvg(bytes);
 
     // Extract brand colors from the uploaded bytes while they are in hand;
@@ -82,7 +84,7 @@ export async function POST(
     }
 
     const updated = await repos().events.update(id, { theme });
-    if (!updated) return apiError('活动不存在', 404);
+    if (!updated) return apiError(t('api.event.notFound'), 404);
     return NextResponse.json({ url: stored.url, colors });
   } catch (err) {
     return handleError(err);

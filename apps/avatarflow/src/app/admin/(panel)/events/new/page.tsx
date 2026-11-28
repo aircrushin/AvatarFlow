@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/components/I18nProvider';
 import { slugFromName } from '@/lib/slug';
 import { DEFAULT_THEME, type EventStatus, type EventTheme } from '@/lib/types';
 import {
@@ -12,10 +13,10 @@ import {
   StylePicker,
   type StyleOption,
 } from '@/components/admin/EventFormParts';
-import { STATUS_LABEL } from '@/components/admin/StatusBadge';
 
 export default function NewEventPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [styles, setStyles] = useState<StyleOption[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [form, setForm] = useState({
@@ -38,7 +39,7 @@ export default function NewEventPage() {
         setStyles(d.styles);
         setSelected(d.styles.slice(0, 3).map((s: StyleOption) => s.name));
       })
-      .catch(() => setError('无法加载风格列表'));
+      .catch(() => setError(t('admin.form.loadStylesFailed')));
   }, []);
 
   const setThemeField = <K extends keyof EventTheme>(key: K, value: EventTheme[K]) =>
@@ -59,11 +60,11 @@ export default function NewEventPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? '创建失败');
+      if (!res.ok) throw new Error(data.error ?? t('admin.form.createFailed'));
       router.push(`/admin/events/${data.id}`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '创建失败');
+      setError(err instanceof Error ? err.message : t('admin.form.createFailed'));
     } finally {
       setSaving(false);
     }
@@ -72,14 +73,14 @@ export default function NewEventPage() {
   return (
     <main className="adm-page">
       <div className="adm-crumbs">
-        <Link href="/admin/events">活动管理</Link>
+        <Link href="/admin/events">{t('admin.nav.events')}</Link>
         <span aria-hidden>/</span>
-        <span style={{ color: 'var(--a-ink-2)' }}>新建</span>
+        <span style={{ color: 'var(--a-ink-2)' }}>{t('admin.tab.new')}</span>
       </div>
       <header className="adm-head adm-rise">
         <div>
-          <h1 className="adm-title">新建活动</h1>
-          <p className="adm-sub">填写基础信息、挑选头像风格并设定品牌配色。Logo 与二维码可在创建后配置。</p>
+          <h1 className="adm-title">{t('admin.action.newEvent')}</h1>
+          <p className="adm-sub">{t('admin.form.newSubtitle')}</p>
         </div>
       </header>
 
@@ -88,12 +89,12 @@ export default function NewEventPage() {
           <section className="adm-card adm-section">
             <div className="adm-card-head">
               <div>
-                <h2 className="adm-card-title"><StepNo n={1} />基础信息</h2>
+                <h2 className="adm-card-title"><StepNo n={1} />{t('admin.form.basics')}</h2>
               </div>
             </div>
             <div className="adm-card-body adm-form-grid">
               <div className="adm-field">
-                <label htmlFor="new-name">活动名称</label>
+                <label htmlFor="new-name">{t('admin.form.name')}</label>
                 <input
                   id="new-name"
                   required
@@ -108,13 +109,13 @@ export default function NewEventPage() {
                       slug: slugLocked.current ? prev.slug : slugFromName(name),
                     }));
                   }}
-                  placeholder="例如：2026 春季品牌日"
+                  placeholder={t('admin.form.namePlaceholder')}
                 />
               </div>
               <div className="adm-field">
                 <div className="adm-label-row">
-                  <label htmlFor="new-slug">访问路径</label>
-                  <span className="adm-hint">根据名称自动生成，可手动修改</span>
+                  <label htmlFor="new-slug">{t('admin.form.slug')}</label>
+                  <span className="adm-hint">{t('admin.form.slugHint')}</span>
                 </div>
                 <div className="adm-prefix">
                   <span>/e/</span>
@@ -133,18 +134,18 @@ export default function NewEventPage() {
                 </div>
               </div>
               <div className="adm-field">
-                <label htmlFor="new-sub">副标题</label>
-                <input id="new-sub" maxLength={200} value={form.subtitle} placeholder="一句话说明活动亮点" onChange={(e) => setForm({ ...form, subtitle: e.target.value })} />
+                <label htmlFor="new-sub">{t('admin.form.subtitle')}</label>
+                <input id="new-sub" maxLength={200} value={form.subtitle} placeholder={t('admin.form.subtitlePlaceholder')} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} />
               </div>
               <div className="adm-field">
                 <div className="adm-label-row">
-                  <label htmlFor="new-desc">活动说明</label>
-                  <span className="adm-hint">留空时使用「用户端短文案」</span>
+                  <label htmlFor="new-desc">{t('admin.form.description')}</label>
+                  <span className="adm-hint">{t('admin.form.descriptionHint')}</span>
                 </div>
                 <textarea id="new-desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
               <div className="adm-field">
-                <span className="adm-label">初始状态</span>
+                <span className="adm-label">{t('admin.form.status')}</span>
                 <StatusPicker value={form.status} options={['draft', 'active', 'paused']} onChange={(status) => setForm({ ...form, status })} />
               </div>
             </div>
@@ -153,8 +154,8 @@ export default function NewEventPage() {
           <section className="adm-card adm-section">
             <div className="adm-card-head">
               <div>
-                <h2 className="adm-card-title"><StepNo n={2} />头像风格</h2>
-                <p className="adm-card-desc">点选的顺序即用户端展示顺序，仅包含已审核的 CC0 商用风格</p>
+                <h2 className="adm-card-title"><StepNo n={2} />{t('admin.form.styles')}</h2>
+                <p className="adm-card-desc">{t('admin.form.stylesDesc')}</p>
               </div>
               <span className="adm-mono adm-faint">{selected.length} / {styles.length || '—'}</span>
             </div>
@@ -166,19 +167,19 @@ export default function NewEventPage() {
           <section className="adm-card adm-section">
             <div className="adm-card-head">
               <div>
-                <h2 className="adm-card-title"><StepNo n={3} />品牌主题</h2>
-                <p className="adm-card-desc">边框、贴纸等更多选项可在创建后调整</p>
+                <h2 className="adm-card-title"><StepNo n={3} />{t('admin.form.theme')}</h2>
+                <p className="adm-card-desc">{t('admin.form.themeDescNew')}</p>
               </div>
             </div>
             <div className="adm-card-body adm-form-grid">
               <div className="adm-form-row">
-                <ColorField label="主色" value={theme.primaryColor} onChange={(v) => setThemeField('primaryColor', v)} />
-                <ColorField label="辅助色" value={theme.secondaryColor} onChange={(v) => setThemeField('secondaryColor', v)} />
-                <ColorField label="页面背景" value={theme.backgroundColor} onChange={(v) => setThemeField('backgroundColor', v)} />
-                <ColorField label="头像底色" value={theme.avatarBackground} onChange={(v) => setThemeField('avatarBackground', v)} />
+                <ColorField label={t('admin.form.primaryColor')} value={theme.primaryColor} onChange={(v) => setThemeField('primaryColor', v)} />
+                <ColorField label={t('admin.form.secondaryColor')} value={theme.secondaryColor} onChange={(v) => setThemeField('secondaryColor', v)} />
+                <ColorField label={t('admin.form.backgroundColor')} value={theme.backgroundColor} onChange={(v) => setThemeField('backgroundColor', v)} />
+                <ColorField label={t('admin.form.avatarBackground')} value={theme.avatarBackground} onChange={(v) => setThemeField('avatarBackground', v)} />
               </div>
               <div className="adm-field">
-                <label htmlFor="new-ins">用户端短文案</label>
+                <label htmlFor="new-ins">{t('admin.form.instructions')}</label>
                 <textarea id="new-ins" maxLength={1000} value={theme.instructions} onChange={(e) => setThemeField('instructions', e.target.value)} />
               </div>
             </div>
@@ -187,12 +188,12 @@ export default function NewEventPage() {
           <div className="adm-savebar" data-state={error ? 'error' : 'dirty'}>
             <div className="adm-savebar-status">
               <i />
-              {error || (selected.length === 0 ? '请至少选择一个头像风格' : `将以「${STATUS_LABEL[form.status]}」状态创建`)}
+              {error || (selected.length === 0 ? t('admin.form.noStyles') : t('admin.form.createWithStatus', { status: t(`common.status.${form.status}`) }))}
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
-              <Link href="/admin/events" className="adm-btn adm-btn-sm" style={{ background: 'transparent', borderColor: '#3a3d43', color: '#c4c8bf' }}>取消</Link>
+              <Link href="/admin/events" className="adm-btn adm-btn-sm" style={{ background: 'transparent', borderColor: '#3a3d43', color: '#c4c8bf' }}>{t('common.cancel')}</Link>
               <button className="adm-btn adm-btn-lime adm-btn-sm" type="submit" disabled={saving || selected.length === 0 || !form.name || !form.slug}>
-                {saving ? '创建中…' : '创建活动'}
+                {saving ? t('admin.action.creating') : t('admin.action.createEvent')}
               </button>
             </div>
           </div>

@@ -40,11 +40,11 @@ export function parseStoredOptions(raw: string | null): AvatarOptions {
  * on failure. Reading every response as JSON throws "Unexpected token '<'"
  * on successful renders — handle the two shapes explicitly.
  */
-export async function readSvgResponse(res: Response): Promise<string> {
+export async function readSvgResponse(res: Response, fallback: string): Promise<string> {
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     const message = (data as { error?: string }).error;
-    throw new Error(message || '生成失败');
+    throw new Error(message || fallback);
   }
   return res.text();
 }

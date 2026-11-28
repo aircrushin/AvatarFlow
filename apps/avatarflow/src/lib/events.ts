@@ -1,4 +1,5 @@
 import 'server-only';
+import { translate, type Locale } from '@/lib/i18n';
 import type { EventFull, EventRecord, EventStatus } from '@/lib/types';
 import { repos } from '@/lib/db';
 
@@ -15,17 +16,17 @@ export function isEventTimeValid(event: StatusLike, now = new Date()): boolean {
 export type Availability = { ok: true } | { ok: false; reason: string };
 
 /** Server-side gate for all public generation. Never trust the client. */
-export async function canGenerate(event: EventFull): Promise<Availability> {
+export async function canGenerate(event: EventFull, locale: Locale = 'zh'): Promise<Availability> {
   if ((['paused', 'expired', 'draft'] as EventStatus[]).includes(event.status)) {
-    return { ok: false, reason: '活动当前未开放生成。' };
+    return { ok: false, reason: translate(locale, 'api.event.notGenerating') };
   }
   if (!isEventTimeValid(event)) {
-    return { ok: false, reason: '活动尚未开始或已经结束。' };
+    return { ok: false, reason: translate(locale, 'api.event.notInTime') };
   }
   if (event.generationLimit !== null) {
     const count = await repos().generations.countForEvent(event.id);
     if (count >= event.generationLimit) {
-      return { ok: false, reason: '本活动头像生成次数已达上限。' };
+      return { ok: false, reason: translate(locale, 'api.event.limitReached') };
     }
   }
   return { ok: true };

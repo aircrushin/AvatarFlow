@@ -1,5 +1,6 @@
 import { apiError, handleError } from '@/lib/api';
 import { isStyleAllowed, listStyles, renderAvatarSvg } from '@/lib/dicebear/engine';
+import { getServerTranslator } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -9,8 +10,9 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> },
 ) {
   try {
+    const t = await getServerTranslator();
     const { name } = await params;
-    if (!isStyleAllowed(name)) return apiError('不允许的头像风格', 404);
+    if (!isStyleAllowed(name)) return apiError(t('common.error.styleNotAllowed'), 404);
     const meta = listStyles().find((s) => s.name === name)!;
     const svg = renderAvatarSvg({ styleName: name, seed: meta.previewSeed, size: 160 });
     return new Response(svg, {

@@ -92,6 +92,29 @@ describe('cjk-font subset loader', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('uses the Japanese subset family when the sticker contains kana', async () => {
+    const ttf = fakeTtfBytes();
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('family=Noto+Sans+JP')) {
+        return new Response(
+          `@font-face { src: url(https://fonts.gstatic.com/s/notosansjp/v40/sub.ttf) format('truetype'); }`,
+          { status: 200 },
+        );
+      }
+      if (url === 'https://fonts.gstatic.com/s/notosansjp/v40/sub.ttf') {
+        return new Response(ttf, { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    });
+
+    const font = await loadCjkFontForText('ブランド', {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      allowLocalFallback: false,
+    });
+    expect(font?.family).toBe('Noto Sans JP');
+  });
+
   it('returns null cleanly when all mirrors fail and local fallback is disabled', async () => {
     const fetchMock = vi.fn(async () => new Response('down', { status: 500 }));
     const res = await loadCjkFontForText('测试中文', {

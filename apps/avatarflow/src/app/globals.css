@@ -11,7 +11,7 @@
   --accent-ink: #16181d;
   --danger: #c0392b;
   --radius: 10px;
-  --font: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font: "Inter", "PingFang SC", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 * {
@@ -126,3 +126,33 @@ select {
 .muted { color: var(--ink-soft); }
 .faint { color: var(--ink-faint); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.locale-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.locale-switcher select {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+.locale-switcher-floating {
+  position: fixed;
+  top: 12px;
+  right: 14px;
+  z-index: 60;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 8%);
+}

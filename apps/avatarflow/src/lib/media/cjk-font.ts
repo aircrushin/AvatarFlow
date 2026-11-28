@@ -24,7 +24,15 @@ export interface LoadCjkFontOptions {
 const MAX_CACHE_ENTRIES = 64;
 const MAX_FONT_BYTES = 2 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 3500;
-const SUBSET_FAMILY = 'Noto Sans SC';
+const SC_FAMILY = 'Noto Sans SC';
+const JP_FAMILY = 'Noto Sans JP';
+
+/** Hiragana / Katakana mean the sticker needs Japanese glyph forms. */
+const KANA_PATTERN = /[\u3040-\u30ff]/;
+
+function fontFamilyForText(text: string): string {
+  return KANA_PATTERN.test(text) ? JP_FAMILY : SC_FAMILY;
+}
 
 const CSS_ENDPOINTS = [
   'https://fonts.googleapis.com/css2',
@@ -38,19 +46,25 @@ const ALLOWED_FONT_HOSTS = new Set([
 ]);
 
 const LOCAL_FALLBACK_FONTS: Array<{ path: string; family: string }> = [
-  // Windows
-  { path: 'C:/Windows/Fonts/Dengb.ttf', family: 'DengXian' },
-  { path: 'C:/Windows/Fonts/Deng.ttf', family: 'DengXian' },
+  // Windows — Chinese
+  { path: 'C:/Windows/Fonts/Dengb.ttf', family: SC_FAMILY },
+  { path: 'C:/Windows/Fonts/Deng.ttf', family: SC_FAMILY },
   { path: 'C:/Windows/Fonts/simhei.ttf', family: 'SimHei' },
+  // Windows — Japanese
+  { path: 'C:/Windows/Fonts/YuGothM.ttc', family: 'Yu Gothic' },
+  { path: 'C:/Windows/Fonts/meiryo.ttc', family: 'Meiryo' },
   // Linux
-  { path: '/usr/share/fonts/truetype/noto/NotoSansSC-SemiBold.ttf', family: 'Noto Sans SC' },
-  { path: '/usr/share/fonts/truetype/noto/NotoSansSC-Regular.ttf', family: 'Noto Sans SC' },
+  { path: '/usr/share/fonts/truetype/noto/NotoSansSC-SemiBold.ttf', family: SC_FAMILY },
+  { path: '/usr/share/fonts/truetype/noto/NotoSansSC-Regular.ttf', family: SC_FAMILY },
   { path: '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', family: 'Noto Sans CJK SC' },
   { path: '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', family: 'Noto Sans CJK SC' },
   { path: '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', family: 'WenQuanYi Zen Hei' },
-  // macOS
+  // macOS — Chinese
   { path: '/System/Library/Fonts/PingFang.ttc', family: 'PingFang SC' },
   { path: '/System/Library/Fonts/STHeiti Medium.ttc', family: 'Heiti SC' },
+  // macOS — Japanese
+  { path: '/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc', family: 'Hiragino Sans' },
+  { path: '/System/Library/Fonts/Hiragino Sans.ttc', family: 'Hiragino Sans' },
 ];
 
 const cache = new Map<string, LoadedFont>();
@@ -130,8 +144,10 @@ async function fetchSubsetFromEndpoint(
   chars: string,
   fetchImpl: typeof fetch,
   timeoutMs: number,
+  family: string,
 ): Promise<LoadedFont | null> {
-  const cssUrl = `${endpoint}?family=Noto+Sans+SC:wght@600&text=${encodeURIComponent(chars)}`;
+  const familyParam = family === JP_FAMILY ? 'Noto+Sans+JP' : 'Noto+Sans+SC';
+  const cssUrl = `${endpoint}?family=${familyParam}:wght@600&text=${encodeURIComponent(chars)}`;
   // Legacy UA instructs Google Fonts CSS2 to serve TrueType (.ttf) instead of WOFF2,
   // because resvg-wasm reads TTF/OTF buffers directly.
   const cssRes = await fetchWithTimeout(
@@ -154,14 +170,17 @@ async function fetchSubsetFromEndpoint(
   if (!fontRes.ok) return null;
   const bytes = new Uint8Array(await fontRes.arrayBuffer());
   if (!isValidSfnt(bytes)) return null;
-  return { bytes, family: SUBSET_FAMILY };
+  return { bytes, family };
 }
 
-async function loadLocalFallbackFont(): Promise<LoadedFont | null> {
+async function loadLocalFallbackFont(japanese: boolean): Promise<LoadedFont | null> {
   if (localFontCache !== undefined) return localFontCache;
   try {
     const { readFile } = await import('node:fs/promises');
-    for (const candidate of LOCAL_FALLBACK_FONTS) {
+    const candidates = japanese
+      ? [...LOCAL_FALLBACK_FONTS].reverse()
+      : LOCAL_FALLBACK_FONTS;
+    for (const candidate of candidates) {
       try {
         const buf = await readFile(/* turbopackIgnore: true */ candidate.path);
         if (buf.length > 0) {
@@ -198,6 +217,7 @@ export async function loadCjkFontForText(
   const chars = extractNonAsciiChars(text);
   if (!chars) return null;
 
+  const family = fontFamilyForText(text);
   const cached = cache.get(chars);
   if (cached) return cached;
 
@@ -214,7 +234,7 @@ export async function loadCjkFontForText(
   const task = (async (): Promise<LoadedFont | null> => {
     for (const endpoint of CSS_ENDPOINTS) {
       try {
-        const loaded = await fetchSubsetFromEndpoint(endpoint, chars, fetchImpl, timeoutMs);
+        const loaded = await fetchSubsetFromEndpoint(endpoint, chars, fetchImpl, timeoutMs, family);
         if (loaded) {
           remember(chars, loaded);
           return loaded;
@@ -224,7 +244,7 @@ export async function loadCjkFontForText(
       }
     }
     if (allowLocalFallback) {
-      return loadLocalFallbackFont();
+      return loadLocalFallbackFont(family === JP_FAMILY);
     }
     return null;
   })();

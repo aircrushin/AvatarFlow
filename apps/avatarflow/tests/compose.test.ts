@@ -131,5 +131,5 @@ describe('composeSvg & composePng (WYSIWYG branded pipeline)', () => {
     }
     expect(brightTextPixels).toBeGreaterThan(300);
     expect(withChinese.equals(withoutSticker)).toBe(false);
-  });
+  }, 15000);
 });

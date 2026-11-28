@@ -4,6 +4,7 @@ import { apiError, handleError } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 import { config } from '@/lib/config';
 import { repos } from '@/lib/db';
+import { getServerTranslator } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -12,10 +13,11 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const t = await getServerTranslator();
     await requireAdmin();
     const { id } = await params;
     const event = await repos().events.getById(id);
-    if (!event) return apiError('活动不存在', 404);
+    if (!event) return apiError(t('api.event.notFound'), 404);
 
     const url = new URL(req.url);
     const format = url.searchParams.get('format') ?? 'png';

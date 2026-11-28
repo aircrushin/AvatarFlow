@@ -6,6 +6,7 @@ import { isStyleAllowed } from '@/lib/dicebear/engine';
 import { createEventSchema } from '@/lib/validation';
 import { DEFAULT_THEME, type EventFull } from '@/lib/types';
 import { randomUUID } from 'node:crypto';
+import { getServerTranslator } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -20,22 +21,23 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const t = await getServerTranslator();
     await requireAdmin();
     const body = await req.json();
     const parsed = createEventSchema.safeParse(body);
     if (!parsed.success) {
-      return apiError(parsed.error.issues[0]?.message ?? '参数不合法', 400);
+      return apiError(t('api.invalidParams'), 400);
     }
     const input = parsed.data;
 
     for (const s of input.styles) {
       if (!isStyleAllowed(s.styleName)) {
-        return apiError(`风格 ${s.styleName} 不在允许列表中`, 400);
+        return apiError(t('api.style.notInList', { style: s.styleName }), 400);
       }
     }
 
     if (await repos().events.slugExists(input.slug)) {
-      return apiError('该活动路径已被占用', 409);
+      return apiError(t('common.error.slugConflict'), 409);
     }
 
     const now = new Date().toISOString();

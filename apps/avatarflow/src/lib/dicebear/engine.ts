@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
 import { Avatar, OptionsDescriptor, Style } from '@dicebear/core';
 import type { StyleControl } from '@/lib/types';
+import { translate, type Locale, type MessageKey } from '@/lib/i18n';
 import { STYLE_REGISTRY, type StyleMeta } from './registry.generated';
 
 const ALLOWED = new Map<string, StyleMeta>(STYLE_REGISTRY.map((s) => [s.name, s]));
@@ -87,27 +88,12 @@ export function describeStyle(name: string): Record<string, unknown> {
   return new OptionsDescriptor(getStyle(name)).toJSON() as Record<string, unknown>;
 }
 
-const CONTROL_LABELS: Record<string, string> = {
-  scale: '缩放',
-  rotate: '旋转',
-  borderRadius: '圆角',
-  flip: '翻转',
-  body: '身体',
-  head: '头部',
-  eyes: '眼睛',
-  mouth: '嘴巴',
-  nose: '鼻子',
-  hair: '头发',
-  ears: '耳朵',
-  cheeks: '脸颊',
-  collar: '项圈',
-  pattern: '花纹',
-  tail: '尾巴',
-  brows: '眉毛',
-  beard: '胡子',
-  glasses: '眼镜',
-  accessories: '配饰',
-};
+/** Localized label for a DiceBear control key; unknown keys fall back to the raw key. */
+export function controlLabel(key: string, locale: Locale = 'zh'): string {
+  const messageKey = `admin.control.${key}` as MessageKey;
+  const label = translate(locale, messageKey);
+  return label === messageKey ? key : label;
+}
 
 const VARIANT_ORDER = ['eyes', 'mouth', 'head', 'body', 'hair', 'nose', 'ears', 'cheeks', 'collar', 'pattern', 'tail', 'brows', 'beard', 'glasses'];
 
@@ -123,7 +109,7 @@ interface DescriptorField {
  * includes seed, size, every color stop and probability; those are either
  * owned by the page already or too noisy for a phone screen.
  */
-export function styleControls(name: string): StyleControl[] {
+export function styleControls(name: string, locale: Locale = 'zh'): StyleControl[] {
   if (!ALLOWED.has(name)) return [];
   const desc = describeStyle(name) as Record<string, DescriptorField>;
   const controls: StyleControl[] = [];
@@ -138,7 +124,7 @@ export function styleControls(name: string): StyleControl[] {
     if (!field) continue;
     controls.push({
       key,
-      label: CONTROL_LABELS[key] ?? key,
+      label: controlLabel(key, locale),
       kind: 'range',
       min: Math.max(field.min ?? min, min),
       max: Math.min(field.max ?? max, max),
@@ -151,7 +137,7 @@ export function styleControls(name: string): StyleControl[] {
   if (flip?.values?.length) {
     controls.push({
       key: 'flip',
-      label: CONTROL_LABELS.flip ?? '翻转',
+      label: controlLabel('flip', locale),
       kind: 'select',
       values: [...flip.values],
       defaultValue: 'none',
@@ -173,7 +159,7 @@ export function styleControls(name: string): StyleControl[] {
     const base = key.replace(/Variant$/, '');
     controls.push({
       key,
-      label: CONTROL_LABELS[base] ?? base,
+      label: controlLabel(base, locale),
       kind: 'select',
       values: [...field.values],
       defaultValue: '',

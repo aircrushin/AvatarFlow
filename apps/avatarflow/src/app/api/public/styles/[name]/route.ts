@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiError, handleError } from '@/lib/api';
 import { isStyleAllowed, styleControls } from '@/lib/dicebear/engine';
+import { getServerLocale, getServerTranslator } from '@/lib/i18n/server';
 
 export const runtime = 'nodejs';
 
@@ -10,9 +11,13 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> },
 ) {
   try {
-    const { name } = await params;
-    if (!isStyleAllowed(name)) return apiError('不允许的头像风格', 404);
-    return NextResponse.json({ controls: styleControls(name) });
+    const [t, locale, { name }] = await Promise.all([
+      getServerTranslator(),
+      getServerLocale(),
+      params,
+    ]);
+    if (!isStyleAllowed(name)) return apiError(t('common.error.styleNotAllowed'), 404);
+    return NextResponse.json({ controls: styleControls(name, locale) });
   } catch (err) {
     return handleError(err);
   }

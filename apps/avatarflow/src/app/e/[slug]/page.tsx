@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { createTranslator } from '@/lib/i18n';
+import { getServerLocale } from '@/lib/i18n/server';
 import { repos } from '@/lib/db';
 import { SITE_NAME, absoluteUrl } from '@/lib/seo';
 import EventIntroClient from './EventIntroClient';
@@ -17,9 +19,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const t = createTranslator(await getServerLocale());
 
-  let name = '品牌头像互动活动';
-  let description = '参与品牌头像互动，生成并分享你的专属头像。';
+  let name = t('public.event.default.name');
+  let description = t('public.event.default.description');
 
   try {
     const event = await repos().events.getBySlug(slug);
