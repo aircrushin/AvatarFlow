@@ -6,6 +6,10 @@ main = ".open-next/worker.js"
 compatibility_date = "2026-11-21"
 compatibility_flags = ["nodejs_compat"]
 
+routes = [
+  { pattern = "avatar.prompt-minder.com", custom_domain = true }
+]
+
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
@@ -16,8 +20,11 @@ binding = "WORKER_SELF_REFERENCE"
 service = "avatarflow"
 
 [vars]
-NEXT_PUBLIC_APP_URL = "https://avatarflow.1216564567.workers.dev"
-NEXT_PUBLIC_SITE_URL = "https://avatarflow.1216564567.workers.dev"
+NEXT_PUBLIC_APP_URL = "https://avatar.prompt-minder.com"
+NEXT_PUBLIC_SITE_URL = "https://avatar.prompt-minder.com"
+# Optional: set NEXT_PUBLIC_CONTACT_URL or NEXT_PUBLIC_CONTACT_EMAIL for homepage CTAs
+NEXT_PUBLIC_CONTACT_URL = ""
+NEXT_PUBLIC_CONTACT_EMAIL = ""
 NEXT_PUBLIC_SUPABASE_URL = "https://bmegsludumtpnyqmrgxi.supabase.co"
 SUPABASE_PROJECT_REF = "bmegsludumtpnyqmrgxi"
 ADMIN_EMAIL = "admin@avatarflow.local"

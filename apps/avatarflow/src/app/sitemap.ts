@@ -16,10 +16,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: absoluteUrl('/try'),
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
       url: absoluteUrl('/showcase'),
       lastModified: now,
       changeFrequency: 'weekly',
-      priority: 0.6,
+      priority: 0.7,
     },
   ];
 }

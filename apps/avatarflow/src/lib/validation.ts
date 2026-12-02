@@ -70,6 +70,26 @@ export const generateSchema = z.object({
   visitorId: z.string().uuid().optional(),
 });
 
+export const sandboxThemeSchema = z.object({
+  primaryColor: hexColor,
+  secondaryColor: hexColor,
+  avatarBackground: hexColor,
+  borderEnabled: z.boolean(),
+  borderColor: hexColor,
+  borderWidth: z.number().int().min(0).max(40),
+  stickerEnabled: z.boolean(),
+  stickerText: z.string().max(40),
+});
+
+export const sandboxGenerateSchema = z.object({
+  styleName: z.string().min(1).max(64),
+  seed: z.string().max(256).optional(),
+  options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  format: z.enum(['svg', 'png']).default('svg'),
+  size: z.number().int().min(64).max(1024).default(512),
+  theme: sandboxThemeSchema,
+});
+
 export const trackSchema = z.object({
   eventType: z.enum(['page_view', 'avatar_generate', 'avatar_download', 'share_click']),
   /** Stable per-browser id used only for de-duplication. Not personal data. */
@@ -79,4 +99,5 @@ export const trackSchema = z.object({
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type GenerateInput = z.infer<typeof generateSchema>;
+export type SandboxGenerateInput = z.infer<typeof sandboxGenerateSchema>;
 export type TrackInput = z.infer<typeof trackSchema>;

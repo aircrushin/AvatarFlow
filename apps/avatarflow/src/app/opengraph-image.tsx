@@ -11,7 +11,9 @@ export const contentType = 'image/png';
  * edge image route lightweight and portable across deploy targets).
  */
 export default function Image() {
-  const host = SITE_URL.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const rawHost = SITE_URL.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const isTempHost = rawHost.endsWith('.workers.dev') || rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1');
+  const host = isTempHost ? 'AvatarFlow · Brand avatar engagement' : rawHost;
   return new ImageResponse(
     (
       <div

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createEventSchema, generateSchema, themeSchema, updateEventSchema } from '../src/lib/validation';
+import { createEventSchema, generateSchema, sandboxGenerateSchema, themeSchema, updateEventSchema } from '../src/lib/validation';
 import { DEFAULT_THEME } from '../src/lib/types';
 
 describe('Event validation', () => {
@@ -56,5 +56,45 @@ describe('Generate validation', () => {
 
   it('rejects unknown format', () => {
     expect(generateSchema.safeParse({ styleName: 'lorelei', format: 'gif' }).success).toBe(false);
+  });
+});
+
+describe('Sandbox generate validation', () => {
+  const validTheme = {
+    primaryColor: '#16181D',
+    secondaryColor: '#C8F056',
+    avatarBackground: '#F4F7EA',
+    borderEnabled: true,
+    borderColor: '#16181D',
+    borderWidth: 10,
+    stickerEnabled: true,
+    stickerText: 'LAUNCH DAY 2026',
+  };
+
+  it('accepts valid sandbox payloads', () => {
+    expect(
+      sandboxGenerateSchema.safeParse({
+        styleName: 'notionists',
+        format: 'png',
+        size: 1024,
+        theme: validTheme,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects oversized sandbox renders and overlong stickers', () => {
+    expect(
+      sandboxGenerateSchema.safeParse({
+        styleName: 'notionists',
+        size: 2048,
+        theme: validTheme,
+      }).success,
+    ).toBe(false);
+    expect(
+      sandboxGenerateSchema.safeParse({
+        styleName: 'notionists',
+        theme: { ...validTheme, stickerText: 'A'.repeat(41) },
+      }).success,
+    ).toBe(false);
   });
 });

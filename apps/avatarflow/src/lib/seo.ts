@@ -6,7 +6,7 @@
  * across local development and production deployments.
  */
 
-import { createTranslator, OG_LOCALES, translate, type Locale } from '@/lib/i18n';
+import { createTranslator, DEFAULT_LOCALE, OG_LOCALES, translate, type Locale } from '@/lib/i18n';
 
 /** Canonical public origin, without a trailing slash. */
 export const SITE_URL = (
@@ -16,12 +16,19 @@ export const SITE_URL = (
 ).replace(/\/+$/, '');
 
 export const SITE_NAME = 'AvatarFlow';
+export const GITHUB_URL = 'https://github.com/aircrushin/AvatarFlow';
 
-/** Chinese defaults, kept for callers that do not have a locale context. */
-export const SITE_TITLE = translate('zh', 'public.seo.title');
-export const SITE_DESCRIPTION = translate('zh', 'public.seo.description');
-export const SITE_KEYWORDS = translate('zh', 'public.seo.keywords').split('|');
-export const SITE_LOCALE = OG_LOCALES.zh;
+export const CONTACT_EMAIL = (process.env.NEXT_PUBLIC_CONTACT_EMAIL || '').trim();
+export const CONTACT_URL = (
+  process.env.NEXT_PUBLIC_CONTACT_URL ||
+  (CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}` : `${GITHUB_URL}/issues/new`)
+).trim();
+
+/** Default metadata values for callers without a locale context. */
+export const SITE_TITLE = translate(DEFAULT_LOCALE, 'public.seo.title');
+export const SITE_DESCRIPTION = translate(DEFAULT_LOCALE, 'public.seo.description');
+export const SITE_KEYWORDS = translate(DEFAULT_LOCALE, 'public.seo.keywords').split('|');
+export const SITE_LOCALE = OG_LOCALES[DEFAULT_LOCALE];
 
 /** Locale-aware title, description, keywords and OG locale. */
 export function getSiteSeo(locale: Locale) {

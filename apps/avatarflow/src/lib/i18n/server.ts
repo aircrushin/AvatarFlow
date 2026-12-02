@@ -1,12 +1,24 @@
 import 'server-only';
-import { cookies } from 'next/headers';
-import { createTranslator, DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, type Locale, type Translator } from './index';
+import { cookies, headers } from 'next/headers';
+import {
+  createTranslator,
+  isLocale,
+  LOCALE_COOKIE,
+  parseAcceptLanguage,
+  type Locale,
+  type Translator,
+} from './index';
 
-/** Read the persisted locale on the server. Safe in layouts, pages and route handlers. */
+/**
+ * Read the active locale on the server.
+ * Priority: explicit locale cookie -> Accept-Language header -> DEFAULT_LOCALE (en).
+ */
 export async function getServerLocale(): Promise<Locale> {
   const store = await cookies();
   const value = store.get(LOCALE_COOKIE)?.value;
-  return isLocale(value) ? value : DEFAULT_LOCALE;
+  if (isLocale(value)) return value;
+  const headerStore = await headers();
+  return parseAcceptLanguage(headerStore.get('accept-language'));
 }
 
 export async function getServerTranslator(): Promise<Translator> {

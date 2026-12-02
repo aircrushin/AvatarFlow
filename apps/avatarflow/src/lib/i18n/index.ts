@@ -45,6 +45,7 @@ export {
   LOCALE_TAGS,
   OG_LOCALES,
   detectLocale,
+  parseAcceptLanguage,
   isLocale,
   localeCookieValue,
   type Locale,

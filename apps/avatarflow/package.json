@@ -15,6 +15,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:bootstrap": "node scripts/supabase-bootstrap.mjs",
     "db:verify": "node scripts/supabase-verify.mjs",
+    "db:seed-demos": "node scripts/seed-demos.mjs",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare deploy"

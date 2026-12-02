@@ -36,9 +36,14 @@ export default async function ShowcasePage() {
 
   return (
     <main className="container" style={{ padding: '72px 0' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <Link href="/" className="faint" style={{ fontSize: 13 }}>← {t('public.showcase.back')}</Link>
-        <LocaleSwitcher />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Link href="/try" className="btn btn-accent" style={{ minHeight: 34, padding: '0 14px', fontSize: 13 }}>
+            {t('public.home.cta.try')}
+          </Link>
+          <LocaleSwitcher />
+        </div>
       </div>
       <p className="eyebrow" style={{ marginTop: 40 }}>{t('public.showcase.eyebrow')}</p>
       <h1 style={{ fontSize: 40, letterSpacing: '-0.03em', margin: '16px 0 12px' }}>{t('public.showcase.title')}</h1>

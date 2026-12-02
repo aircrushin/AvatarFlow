@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
-import { createTranslator } from '@/lib/i18n';
+import { composeSvg } from '@/lib/dicebear/compose';
+import { createTranslator, type Locale } from '@/lib/i18n';
 import { getServerLocale } from '@/lib/i18n/server';
-import { absoluteUrl, getSiteSeo } from '@/lib/seo';
+import { absoluteUrl, CONTACT_URL, getSiteSeo, GITHUB_URL } from '@/lib/seo';
+import { DEFAULT_THEME } from '@/lib/types';
+
+export const runtime = 'nodejs';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
@@ -31,10 +35,84 @@ const capabilities = [
   { n: '05', title: 'public.home.capabilities.analytics.title', desc: 'public.home.capabilities.analytics.desc' },
 ] as const;
 
+const HERO_SAMPLES = [
+  {
+    styleName: 'notionists',
+    seed: 'ph-launch-maker',
+    label: 'Notionists',
+    primaryColor: '#16181D',
+    avatarBackground: '#F4F7EA',
+    stickerText: 'LAUNCH DAY',
+  },
+  {
+    styleName: 'pixel-art',
+    seed: 'devconf-2026-dev',
+    label: 'Pixel Art',
+    primaryColor: '#1E3A8A',
+    avatarBackground: '#EFF6FF',
+    stickerText: 'DEVCONF 26',
+  },
+  {
+    styleName: 'open-peeps',
+    seed: 'acme-offsite-26',
+    label: 'Open Peeps',
+    primaryColor: '#C2410C',
+    avatarBackground: '#FFF7ED',
+    stickerText: 'ACME TEAM',
+  },
+  {
+    styleName: 'lorelei',
+    seed: 'brand-summit-2026',
+    label: 'Lorelei',
+    primaryColor: '#0F766E',
+    avatarBackground: '#F0FDFA',
+    stickerText: 'SUMMIT 2026',
+  },
+  {
+    styleName: 'cats',
+    seed: 'oss-community-cat',
+    label: 'Cats',
+    primaryColor: '#6D28D9',
+    avatarBackground: '#F5F3FF',
+    stickerText: 'OPEN SOURCE',
+  },
+] as const;
+
+function offerForLocale(locale: Locale): { price: string; priceCurrency: string } {
+  if (locale === 'zh') return { price: '699', priceCurrency: 'CNY' };
+  if (locale === 'ja') return { price: '15000', priceCurrency: 'JPY' };
+  return { price: '99', priceCurrency: 'USD' };
+}
+
+function toSvgDataUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 export default async function HomePage() {
   const locale = await getServerLocale();
   const t = createTranslator(locale);
   const seo = getSiteSeo(locale);
+  const offer = offerForLocale(locale);
+  const isExternalContact = /^https?:\/\//i.test(CONTACT_URL);
+
+  const heroCards = HERO_SAMPLES.map((sample) => {
+    const svg = composeSvg({
+      styleName: sample.styleName,
+      seed: sample.seed,
+      size: 256,
+      theme: {
+        ...DEFAULT_THEME,
+        primaryColor: sample.primaryColor,
+        avatarBackground: sample.avatarBackground,
+        borderEnabled: true,
+        borderColor: sample.primaryColor,
+        borderWidth: 12,
+        stickerEnabled: true,
+        stickerText: sample.stickerText,
+      },
+    });
+    return { ...sample, src: toSvgDataUrl(svg) };
+  });
 
   const softwareStructuredData = {
     '@context': 'https://schema.org',
@@ -46,8 +124,8 @@ export default async function HomePage() {
     description: seo.description,
     offers: {
       '@type': 'Offer',
-      price: '699',
-      priceCurrency: 'CNY',
+      price: offer.price,
+      priceCurrency: offer.priceCurrency,
       description: t('public.home.offer.desc'),
     },
   };
@@ -59,11 +137,12 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareStructuredData) }}
       />
       <header style={{ borderBottom: '1px solid var(--line)' }}>
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68 }}>
+        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68, gap: 16 }}>
           <Link href="/" style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>
             AvatarFlow<span style={{ color: 'var(--ink-faint)' }}>.</span>
           </Link>
           <nav style={{ display: 'flex', alignItems: 'center', gap: 20, fontSize: 14, color: 'var(--ink-soft)' }}>
+            <Link href="/try" style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('public.home.nav.try')}</Link>
             <Link href="/showcase">{t('public.home.nav.demos')}</Link>
             <Link href="/admin">{t('public.home.nav.admin')}</Link>
             <LocaleSwitcher style={{ marginLeft: 4 }} />
@@ -71,19 +150,40 @@ export default async function HomePage() {
         </div>
       </header>
 
-      <section className="container" style={{ padding: '96px 0 88px' }}>
+      <section className="container" style={{ padding: '80px 0 76px' }}>
         <p className="eyebrow">{t('public.home.eyebrow')}</p>
         <h1 style={{ fontSize: 'clamp(36px, 6vw, 68px)', lineHeight: 1.06, letterSpacing: '-0.035em', fontWeight: 600, maxWidth: 900, margin: '20px 0 24px' }}>
           {t('public.home.hero.line1')}
           <br />
           {t('public.home.hero.line2')}
         </h1>
-        <p style={{ fontSize: 18, lineHeight: 1.7, color: 'var(--ink-soft)', maxWidth: 620, margin: '0 0 36px' }}>
+        <p style={{ fontSize: 18, lineHeight: 1.7, color: 'var(--ink-soft)', maxWidth: 640, margin: '0 0 32px' }}>
           {t('public.home.hero.desc')}
         </p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <Link href="/showcase" className="btn btn-accent">{t('public.home.cta.demos')}</Link>
-          <Link href="/admin" className="btn btn-ghost">{t('public.home.cta.admin')}</Link>
+          <Link href="/try" className="btn btn-accent">{t('public.home.cta.try')}</Link>
+          <Link href="/showcase" className="btn btn-ghost">{t('public.home.cta.demos')}</Link>
+        </div>
+        <p className="faint" style={{ fontSize: 12.5, marginTop: 18 }}>
+          {t('public.home.hero.trust')}
+        </p>
+
+        <div className="hero-strip">
+          {heroCards.map((card) => (
+            <Link key={card.styleName} href="/try" className="hero-sample-card">
+              <img
+                src={card.src}
+                alt={`${card.label} — ${card.stickerText}`}
+                width={256}
+                height={256}
+                style={{ width: '100%', aspectRatio: '1 / 1', display: 'block', borderRadius: 8 }}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--ink-soft)', paddingInline: 2 }}>
+                <span>{card.label}</span>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: card.primaryColor, display: 'inline-block' }} />
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -122,13 +222,41 @@ export default async function HomePage() {
             <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>{t('public.home.pricing.enterprise.desc')}</p>
           </div>
         </div>
-        <p className="faint" style={{ fontSize: 12, marginTop: 20 }}>
-          {t('public.home.pricing.note')}
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginTop: 24 }}>
+          <p className="muted" style={{ fontSize: 13, margin: 0, maxWidth: 620, lineHeight: 1.6 }}>
+            {t('public.home.pricing.note')}
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <Link href="/try" className="btn btn-accent">{t('public.home.cta.try')}</Link>
+            <a
+              href={CONTACT_URL}
+              target={isExternalContact ? '_blank' : undefined}
+              rel={isExternalContact ? 'noopener noreferrer' : undefined}
+              className="btn btn-ghost"
+            >
+              {t('public.home.cta.contact')}
+            </a>
+          </div>
+        </div>
       </section>
 
       <footer style={{ borderTop: '1px solid var(--line)', padding: '28px 0', color: 'var(--ink-faint)', fontSize: 13 }}>
-        <div className="container">© {new Date().getFullYear()} AvatarFlow · {t('public.home.footer')}</div>
+        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div>© {new Date().getFullYear()} AvatarFlow · {t('public.home.footer')}</div>
+          <div style={{ display: 'flex', gap: 18 }}>
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink-soft)' }}>
+              {t('public.home.footer.github')}
+            </a>
+            <a
+              href={CONTACT_URL}
+              target={isExternalContact ? '_blank' : undefined}
+              rel={isExternalContact ? 'noopener noreferrer' : undefined}
+              style={{ color: 'var(--ink-soft)' }}
+            >
+              {t('public.home.footer.contact')}
+            </a>
+          </div>
+        </div>
       </footer>
     </main>
   );
