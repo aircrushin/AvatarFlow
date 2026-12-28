@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
 import { composeSvg } from '@/lib/dicebear/compose';
-import { createTranslator, type Locale } from '@/lib/i18n';
+import { createTranslator, type Locale, type MessageKey } from '@/lib/i18n';
 import { getServerLocale } from '@/lib/i18n/server';
-import { absoluteUrl, CONTACT_URL, getSiteSeo, GITHUB_URL } from '@/lib/seo';
+import { localizedHref } from '@/lib/i18n/urls';
+import { absoluteUrl, alternatesFor, CONTACT_URL, getSiteSeo, GITHUB_URL, jsonLd, localizedUrl, SITE_NAME } from '@/lib/seo';
 import { DEFAULT_THEME } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -16,13 +17,19 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: seo.title },
     description: seo.description,
     keywords: seo.keywords,
-    alternates: { canonical: '/' },
+    alternates: alternatesFor(locale, '/'),
     openGraph: {
       type: 'website',
-      url: absoluteUrl('/'),
+      siteName: SITE_NAME,
+      url: localizedUrl(locale, '/'),
       title: seo.title,
       description: seo.description,
       locale: seo.ogLocale,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: seo.title,
+      description: seo.description,
     },
   };
 }
@@ -114,36 +121,62 @@ export default async function HomePage() {
     return { ...sample, src: toSvgDataUrl(svg) };
   });
 
+  const faqItems = [1, 2, 3, 4].map((n) => ({
+    question: t(`public.home.faq.q${n}` as MessageKey),
+    answer: t(`public.home.faq.a${n}` as MessageKey),
+  }));
+
   const softwareStructuredData = {
-    '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'AvatarFlow',
+    '@id': `${absoluteUrl('/')}#software`,
+    name: SITE_NAME,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
-    url: absoluteUrl('/'),
+    url: localizedUrl(locale, '/'),
     description: seo.description,
+    inLanguage: locale === 'zh' ? 'zh-CN' : locale,
+    logo: absoluteUrl('/icon.svg'),
+    image: absoluteUrl('/opengraph-image'),
+    featureList: capabilities.map((c) => t(c.title)),
     offers: {
       '@type': 'Offer',
       price: offer.price,
       priceCurrency: offer.priceCurrency,
+      availability: 'https://schema.org/InStock',
+      url: localizedUrl(locale, '/'),
       description: t('public.home.offer.desc'),
     },
+    publisher: { '@id': `${absoluteUrl('/')}#organization` },
+  };
+
+  const faqStructuredData = {
+    '@type': 'FAQPage',
+    mainEntity: faqItems.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
   };
 
   return (
     <main>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareStructuredData) }}
+        dangerouslySetInnerHTML={{
+          __html: jsonLd({
+            '@context': 'https://schema.org',
+            '@graph': [softwareStructuredData, faqStructuredData],
+          }),
+        }}
       />
       <header style={{ borderBottom: '1px solid var(--line)' }}>
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68, gap: 16 }}>
-          <Link href="/" style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>
+          <Link href={localizedHref(locale, '/')} style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>
             AvatarFlow<span style={{ color: 'var(--ink-faint)' }}>.</span>
           </Link>
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 20, fontSize: 14, color: 'var(--ink-soft)' }}>
-            <Link href="/try" style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('public.home.nav.try')}</Link>
-            <Link href="/showcase">{t('public.home.nav.demos')}</Link>
+          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: 20, fontSize: 14, color: 'var(--ink-soft)' }}>
+            <Link href={localizedHref(locale, '/try')} style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('public.home.nav.try')}</Link>
+            <Link href={localizedHref(locale, '/showcase')}>{t('public.home.nav.demos')}</Link>
             <Link href="/admin">{t('public.home.nav.admin')}</Link>
             <LocaleSwitcher style={{ marginLeft: 4 }} />
           </nav>
@@ -161,8 +194,8 @@ export default async function HomePage() {
           {t('public.home.hero.desc')}
         </p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <Link href="/try" className="btn btn-accent">{t('public.home.cta.try')}</Link>
-          <Link href="/showcase" className="btn btn-ghost">{t('public.home.cta.demos')}</Link>
+          <Link href={localizedHref(locale, '/try')} className="btn btn-accent">{t('public.home.cta.try')}</Link>
+          <Link href={localizedHref(locale, '/showcase')} className="btn btn-ghost">{t('public.home.cta.demos')}</Link>
         </div>
         <p className="faint" style={{ fontSize: 12.5, marginTop: 18 }}>
           {t('public.home.hero.trust')}
@@ -170,12 +203,14 @@ export default async function HomePage() {
 
         <div className="hero-strip">
           {heroCards.map((card) => (
-            <Link key={card.styleName} href="/try" className="hero-sample-card">
+            <Link key={card.styleName} href={localizedHref(locale, '/try')} className="hero-sample-card">
               <img
                 src={card.src}
                 alt={`${card.label} — ${card.stickerText}`}
                 width={256}
                 height={256}
+                loading="eager"
+                decoding="async"
                 style={{ width: '100%', aspectRatio: '1 / 1', display: 'block', borderRadius: 8 }}
               />
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--ink-soft)', paddingInline: 2 }}>
@@ -187,9 +222,12 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section style={{ background: 'var(--surface)', borderBlock: '1px solid var(--line)' }}>
+      <section aria-labelledby="capabilities-heading" style={{ background: 'var(--surface)', borderBlock: '1px solid var(--line)' }}>
         <div className="container" style={{ padding: '72px 0' }}>
           <p className="eyebrow">{t('public.home.capabilities.eyebrow')}</p>
+          <h2 id="capabilities-heading" style={{ fontSize: 'clamp(24px, 3vw, 32px)', letterSpacing: '-0.02em', margin: '14px 0 0', maxWidth: 620 }}>
+            {t('public.home.capabilities.heading')}
+          </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 0, marginTop: 32 }}>
             {capabilities.map((c) => (
               <div key={c.n} style={{ padding: '28px 28px 28px 0', borderTop: '1px solid var(--line)' }}>
@@ -227,7 +265,7 @@ export default async function HomePage() {
             {t('public.home.pricing.note')}
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <Link href="/try" className="btn btn-accent">{t('public.home.cta.try')}</Link>
+            <Link href={localizedHref(locale, '/try')} className="btn btn-accent">{t('public.home.cta.try')}</Link>
             <a
               href={CONTACT_URL}
               target={isExternalContact ? '_blank' : undefined}
@@ -236,6 +274,23 @@ export default async function HomePage() {
             >
               {t('public.home.cta.contact')}
             </a>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="faq-heading" style={{ background: 'var(--surface)', borderBlock: '1px solid var(--line)' }}>
+        <div className="container" style={{ padding: '72px 0' }}>
+          <p className="eyebrow">{t('public.home.faq.eyebrow')}</p>
+          <h2 id="faq-heading" style={{ fontSize: 'clamp(24px, 3vw, 32px)', letterSpacing: '-0.02em', margin: '14px 0 0' }}>
+            {t('public.home.faq.title')}
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginTop: 32 }}>
+            {faqItems.map((item) => (
+              <div key={item.question} className="card" style={{ padding: 24 }}>
+                <h3 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 10px' }}>{item.question}</h3>
+                <p className="muted" style={{ fontSize: 14, lineHeight: 1.7, margin: 0 }}>{item.answer}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>

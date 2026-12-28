@@ -4,7 +4,8 @@ import LocaleSwitcher from '@/components/LocaleSwitcher';
 import { listStyles } from '@/lib/dicebear/engine';
 import { createTranslator } from '@/lib/i18n';
 import { getServerLocale } from '@/lib/i18n/server';
-import { absoluteUrl, CONTACT_URL } from '@/lib/seo';
+import { localizedHref } from '@/lib/i18n/urls';
+import { alternatesFor, CONTACT_URL, getSiteSeo, jsonLd, localizedUrl, SITE_NAME } from '@/lib/seo';
 import SandboxStudio from './SandboxStudio';
 
 export const runtime = 'nodejs';
@@ -18,11 +19,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: '/try' },
+    alternates: alternatesFor(locale, '/try'),
     openGraph: {
       type: 'website',
-      url: absoluteUrl('/try'),
-      title: `${title} · AvatarFlow`,
+      siteName: SITE_NAME,
+      url: localizedUrl(locale, '/try'),
+      title: `${title} · ${SITE_NAME}`,
+      description,
+      locale: getSiteSeo(locale).ogLocale,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} · ${SITE_NAME}`,
       description,
     },
   };
@@ -33,15 +41,25 @@ export default async function TryStudioPage() {
   const t = createTranslator(locale);
   const styles = listStyles().map(({ name, label }) => ({ name, label }));
 
+  const breadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: localizedUrl(locale, '/') },
+      { '@type': 'ListItem', position: 2, name: t('public.seo.tryTitle'), item: localizedUrl(locale, '/try') },
+    ],
+  };
+
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumb) }} />
       <header style={{ borderBottom: '1px solid var(--line)', background: 'var(--surface)' }}>
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 68, gap: 16 }}>
-          <Link href="/" style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>
+          <Link href={localizedHref(locale, '/')} style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>
             AvatarFlow<span style={{ color: 'var(--ink-faint)' }}>.</span>
           </Link>
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 14, color: 'var(--ink-soft)' }}>
-            <Link href="/showcase">{t('public.home.nav.demos')}</Link>
+          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 14, color: 'var(--ink-soft)' }}>
+            <Link href={localizedHref(locale, '/showcase')}>{t('public.home.nav.demos')}</Link>
             <Link href="/admin">{t('public.home.nav.admin')}</Link>
             <LocaleSwitcher style={{ marginLeft: 4 }} />
           </nav>

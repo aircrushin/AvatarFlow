@@ -2,11 +2,14 @@
  * Central SEO / site metadata.
  *
  * All public URLs are derived from a single configurable base so that
- * canonical tags, Open Graph tags, sitemap and robots stay consistent
- * across local development and production deployments.
+ * canonical tags, hreflang alternates, Open Graph tags, sitemap and robots
+ * stay consistent across local development and production deployments.
  */
 
 import { createTranslator, DEFAULT_LOCALE, OG_LOCALES, translate, type Locale } from '@/lib/i18n';
+import { MARKETING_PATHS, type MarketingPath } from '@/lib/i18n/urls';
+
+export { MARKETING_PATHS, type MarketingPath };
 
 /** Canonical public origin, without a trailing slash. */
 export const SITE_URL = (
@@ -49,4 +52,51 @@ export function absoluteUrl(path = '/'): string {
   if (/^https?:\/\//i.test(path)) return path;
   const clean = path.startsWith('/') ? path : `/${path}`;
   return `${SITE_URL}${clean}`;
+}
+
+/** URL prefix for a locale: en uses clean URLs, other locales use /zh and /ja. */
+export function localePathPrefix(locale: Locale): string {
+  return locale === DEFAULT_LOCALE ? '' : `/${locale}`;
+}
+
+/** Absolute URL for a marketing path in a given locale. */
+export function localizedUrl(locale: Locale, path: MarketingPath): string {
+  const prefix = localePathPrefix(locale);
+  const clean = path === '/' ? '' : path;
+  return absoluteUrl(`${prefix}${clean}` || '/');
+}
+
+/**
+ * Next.js `alternates` metadata with a self-referencing canonical and full
+ * hreflang cluster (including x-default -> English).
+ */
+export function alternatesFor(locale: Locale, path: MarketingPath) {
+  return {
+    canonical: localizedUrl(locale, path),
+    languages: {
+      en: localizedUrl('en', path),
+      zh: localizedUrl('zh', path),
+      ja: localizedUrl('ja', path),
+      'x-default': localizedUrl(DEFAULT_LOCALE, path),
+    },
+  };
+}
+
+/**
+ * Only curated, published demo campaigns are eligible for search indexing.
+ * User-created event pages stay noindex to avoid thin / transient content.
+ */
+export const INDEXABLE_DEMO_SLUGS = [
+  'product-hunt-launch',
+  'devconf-global-2026',
+  'acme-team-offsite',
+] as const;
+
+export function isIndexableDemo(slug: string): boolean {
+  return (INDEXABLE_DEMO_SLUGS as readonly string[]).includes(slug);
+}
+
+/** Safe JSON-LD serializer (escapes '<' so embedded text cannot break out of <script>). */
+export function jsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
 }

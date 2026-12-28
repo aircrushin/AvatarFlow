@@ -20,6 +20,13 @@ type I18nValue = {
   t: Translator;
 };
 
+type Props = {
+  locale: Locale;
+  /** When the URL determines the locale, never let a stale cookie override it. */
+  urlLocked?: boolean;
+  children: React.ReactNode;
+};
+
 const I18nContext = createContext<I18nValue | null>(null);
 
 function readCookieLocale(): Locale | null {
@@ -38,7 +45,7 @@ function readStoredLocale(): Locale | null {
   }
 }
 
-export function I18nProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+export function I18nProvider({ locale, urlLocked = false, children }: Props) {
   const [current, setCurrent] = useState<Locale>(locale);
   const router = useRouter();
 
@@ -57,8 +64,23 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
     [router],
   );
 
-  // Reconcile server-rendered locale with browser preference once on mount.
+  // Keep client state in sync with server-rendered locale after URL navigation.
   useEffect(() => {
+    setCurrent(locale);
+    document.documentElement.lang = LOCALE_TAGS[locale];
+  }, [locale]);
+
+  // On URL-locked marketing pages the URL is authoritative; elsewhere reconcile
+  // server-rendered locale with browser preference once on mount.
+  useEffect(() => {
+    if (urlLocked) {
+      try {
+        localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+      } catch {
+        // Ignore storage failures.
+      }
+      return;
+    }
     const fromCookie = readCookieLocale();
     const fromStorage = readStoredLocale();
     const preferred = fromCookie ?? fromStorage ?? detectLocale(navigator.language);
@@ -72,7 +94,7 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
       // Ignore storage failures.
     }
     document.documentElement.lang = LOCALE_TAGS[preferred];
-  }, [applyLocale, locale]);
+  }, [applyLocale, locale, urlLocked]);
 
   const value = useMemo<I18nValue>(
     () => ({

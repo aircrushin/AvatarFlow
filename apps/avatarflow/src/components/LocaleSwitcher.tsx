@@ -1,6 +1,8 @@
 'use client';
 
-import { LOCALES, LOCALE_NAMES } from '@/lib/i18n';
+import { usePathname, useRouter } from 'next/navigation';
+import { LOCALES, LOCALE_NAMES, type Locale } from '@/lib/i18n';
+import { isMarketingUrl, localizedClientPath } from '@/lib/i18n/urls';
 import { useI18n } from './I18nProvider';
 
 type Props = {
@@ -20,6 +22,18 @@ function GlobeIcon() {
 
 export default function LocaleSwitcher({ variant = 'inline', style }: Props) {
   const { locale, setLocale, t } = useI18n();
+  const pathname = usePathname() || '/';
+  const router = useRouter();
+
+  const handleChange = (next: Locale) => {
+    if (next === locale) return;
+    if (isMarketingUrl(pathname)) {
+      // Marketing pages use indexable URL locales instead of cookies.
+      router.push(localizedClientPath(next, pathname));
+      return;
+    }
+    setLocale(next);
+  };
 
   return (
     <label
@@ -28,11 +42,7 @@ export default function LocaleSwitcher({ variant = 'inline', style }: Props) {
       aria-label={t('common.switchLanguage')}
     >
       <GlobeIcon />
-      <select
-        value={locale}
-        onChange={(event) => setLocale(event.target.value as typeof locale)}
-        aria-label={t('common.language')}
-      >
+      <select value={locale} onChange={(event) => handleChange(event.target.value as Locale)} aria-label={t('common.language')}>
         {LOCALES.map((value) => (
           <option key={value} value={value}>
             {LOCALE_NAMES[value]}

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LocaleSwitcher from '@/components/LocaleSwitcher';
-import { createTranslator, type MessageKey } from '@/lib/i18n';
-import { getServerLocale } from '@/lib/i18n/server';
 import { repos } from '@/lib/db';
 import { effectiveStatus } from '@/lib/events';
-import { absoluteUrl } from '@/lib/seo';
+import { createTranslator, type MessageKey } from '@/lib/i18n';
+import { getServerLocale } from '@/lib/i18n/server';
+import { localizedHref } from '@/lib/i18n/urls';
+import { absoluteUrl, alternatesFor, getSiteSeo, isIndexableDemo, jsonLd, localizedUrl, SITE_NAME } from '@/lib/seo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,16 +14,23 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
   const t = createTranslator(locale);
-  const ogTitle = `${t('public.seo.showcaseTitle')} · AvatarFlow`;
+  const title = t('public.seo.showcaseTitle');
   return {
-    title: t('public.seo.showcaseTitle'),
+    title,
     description: t('public.seo.showcaseDescription'),
-    alternates: { canonical: '/showcase' },
+    alternates: alternatesFor(locale, '/showcase'),
     openGraph: {
       type: 'website',
-      url: absoluteUrl('/showcase'),
-      title: ogTitle,
+      siteName: SITE_NAME,
+      url: localizedUrl(locale, '/showcase'),
+      title: `${title} · ${SITE_NAME}`,
       description: t('public.seo.showcaseOgDescription'),
+      locale: getSiteSeo(locale).ogLocale,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} · ${SITE_NAME}`,
+      description: t('public.seo.showcaseDescription'),
     },
   };
 }
@@ -33,13 +41,40 @@ export default async function ShowcasePage() {
   const events = (await repos().events.list()).filter(
     (e) => ['active', 'expired'].includes(effectiveStatus(e)),
   );
+  const demoEvents = events.filter((e) => isIndexableDemo(e.slug));
+
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: SITE_NAME, item: localizedUrl(locale, '/') },
+          { '@type': 'ListItem', position: 2, name: t('public.seo.showcaseTitle'), item: localizedUrl(locale, '/showcase') },
+        ],
+      },
+      ...(demoEvents.length > 0
+        ? [{
+            '@type': 'ItemList',
+            name: t('public.seo.showcaseTitle'),
+            itemListElement: demoEvents.map((e, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              name: e.name,
+              url: absoluteUrl(`/e/${e.slug}`),
+            })),
+          }]
+        : []),
+    ],
+  };
 
   return (
     <main className="container" style={{ padding: '72px 0' }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structuredData) }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-        <Link href="/" className="faint" style={{ fontSize: 13 }}>← {t('public.showcase.back')}</Link>
+        <Link href={localizedHref(locale, '/')} className="faint" style={{ fontSize: 13 }}>← {t('public.showcase.back')}</Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Link href="/try" className="btn btn-accent" style={{ minHeight: 34, padding: '0 14px', fontSize: 13 }}>
+          <Link href={localizedHref(locale, '/try')} className="btn btn-accent" style={{ minHeight: 34, padding: '0 14px', fontSize: 13 }}>
             {t('public.home.cta.try')}
           </Link>
           <LocaleSwitcher />
